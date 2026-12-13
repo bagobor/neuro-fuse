@@ -4,9 +4,11 @@
 
 A single-player first-person horror game set inside a failing neural network. Your sister Ada calls from a scanner. The thing hunting you is a copy of her fear.
 
-**[Download the Apple Silicon Mac prototype](https://github.com/bagobor/neuro-fuse/releases/latest)** · [Watch the 36-second world tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Read the player guide](GUIDE.md) · [Combined development prompt](PROMPT.md)
+**[Arch Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst)** · [Portable Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz) · [Apple Silicon Mac](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-macOS-arm64.zip)
 
-The game contains flashing lights and sudden sounds. The Mac build uses an ad hoc signature and has no Apple notarization. macOS may block it on first launch. You can also build from source below.
+[World tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Player guide](GUIDE.md) · [Combined development prompt](PROMPT.md) · [Release and checksums](https://github.com/bagobor/neuro-fuse/releases/tag/v0.1.0)
+
+The game contains flashing lights and sudden sounds.
 
 ## Inside the network
 
@@ -23,7 +25,25 @@ Monsters share sightings and split up to flank you. Listen for the answering cal
 
 ## First run
 
-Unzip the Mac release, launch **Neuro Fuse.app** and select **Start Run**. Follow the gold marker. Open the district map with **T** to pin a site.
+On **Arch Linux x86-64**, download the package above. Run the following commands in the download directory.
+
+```sh
+sudo pacman -U ./neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst
+neuro-fuse
+```
+
+For the **portable Linux x86-64 build**, keep the extracted `bin` and `share` directories together. Launch the game with these commands.
+
+```sh
+tar -xzf Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz
+./neuro-fuse-0.1.0/bin/neuro-fuse
+```
+
+Linux requires glibc 2.39 or later, a compatible graphics driver, a graphical session and the [runtime libraries](GUIDE.md#linux-x86-64). The portable archive includes the game assets and uses your system libraries.
+
+On an **Apple Silicon Mac**, unzip the Mac release and launch **Neuro Fuse.app**. The build uses an ad hoc signature and has no Apple notarization. macOS may block it on first launch.
+
+Select **Start Run** and follow the gold marker. Open the district map with **T** to pin a site.
 
 | Input | Action |
 | --- | --- |
@@ -38,7 +58,7 @@ Unzip the Mac release, launch **Neuro Fuse.app** and select **Start Run**. Follo
 
 ## Build from source
 
-The prototype uses Rust 2024 and Bevy 0.20.1. The repository includes the runtime assets. You can play without installing Blender. Development and testing took place on Apple Silicon with Rust 1.100.
+The prototype uses Rust 2024 and Bevy 0.20.1. The repository includes the runtime assets. You can play without installing Blender. Both the Apple Silicon and Linux x86-64 builds use Rust 1.100.
 
 ```sh
 git clone https://github.com/bagobor/neuro-fuse.git
@@ -46,6 +66,6 @@ cd neuro-fuse
 cargo run --locked
 ```
 
-Use `cargo test --locked` to run the tests. On macOS, `./package-mac.sh` builds an app bundle under the Cargo target directory.
+Use `cargo test --locked` to run the tests. On macOS, `./package-mac.sh` builds an app bundle under the Cargo target directory. On Linux x86-64, `./package-linux.sh` writes the portable archive to `dist/` and creates a pacman package when `makepkg` is available.
 
-The [guide](GUIDE.md) covers save data, encounters, replaying scenes and regenerating assets. Editable Blender scenes, audio sources and interface generators are in [art/](art/). See [third-party notices](THIRD_PARTY_NOTICES.txt) for component credits.
+The [guide](GUIDE.md) covers save data, encounters, replaying scenes and regenerating assets. Editable Blender scenes, audio sources and interface generators are in [art/](art/). See the third-party notices for [macOS](THIRD_PARTY_NOTICES.txt) and [Linux](packaging/linux/THIRD_PARTY_NOTICES-Linux.txt).
