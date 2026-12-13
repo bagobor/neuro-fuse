@@ -23,8 +23,10 @@ strip --strip-debug "$root/bin/neuro-fuse"
 install -Dm644 packaging/linux/neuro-fuse.desktop "$root/share/applications/neuro-fuse.desktop"
 install -Dm644 packaging/linux/neuro-fuse.png "$root/share/icons/hicolor/256x256/apps/neuro-fuse.png"
 install -Dm644 packaging/linux/THIRD_PARTY_NOTICES-Linux.txt "$root/share/licenses/neuro-fuse/THIRD_PARTY_NOTICES.txt"
-install -Dm644 GUIDE.md "$root/share/doc/neuro-fuse/GUIDE.md"
 mkdir -p "$root/share/neuro-fuse"
+sed -e 's|(README.md)|(https://github.com/bagobor/neuro-fuse)|g' \
+    -e 's|(.github/workflows/|(https://github.com/bagobor/neuro-fuse/blob/main/.github/workflows/|g' \
+    GUIDE.md > "$root/share/neuro-fuse/GUIDE.md"
 cp -r assets "$root/share/neuro-fuse/"
 find "$root/share" -name .DS_Store -delete
 find "$root" -type d -exec chmod 755 {} +

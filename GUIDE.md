@@ -1,12 +1,28 @@
 # Neuro Fuse player and developer guide
 
-[Return to the project](README.md) · [Download the Mac prototype](https://github.com/bagobor/neuro-fuse/releases/latest)
+[Return to the project](README.md) · [Download a build](https://github.com/bagobor/neuro-fuse/releases/latest)
 
 You play Ren. Your sister Ada calls from a scanner where a copy of her fear has taken control of the network. Find her in **Black Ice**, shut down the reactor in **Deep Cache**, and break the Overlord’s hold on **Godhead**.
 
 ## Start a run
 
-Open **Neuro Fuse.app** on an Apple Silicon Mac. Press **Enter** or click **Start Run**. The game uses flashing lights and sudden sounds. Press **M** to mute it. Use **[** and **]** to change just the gameplay music, leaving dialogue and attack cues at their usual volume.
+Launch **Neuro Fuse.app** on an Apple Silicon Mac, or run `neuro-fuse` on [Linux](#linux-x86-64). Press **Enter** or click **Start Run**. The game uses flashing lights and sudden sounds. Press **M** to mute it. Use **[** and **]** to change just the gameplay music, leaving dialogue and attack cues at their usual volume.
+
+### Linux x86-64
+
+Download the [Arch package](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst) or the [portable archive](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz). In the same directory, save [SHA256SUMS-linux.txt](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/SHA256SUMS-linux.txt). Check the downloaded file before installing it.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS-linux.txt
+```
+
+For Arch Linux, install the local package with `sudo pacman -U ./neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst`. Launch **Neuro Fuse** from the Games menu or type `neuro-fuse`. Uninstall with `sudo pacman -R neuro-fuse`.
+
+To play without installing the package, extract the portable archive with `tar -xzf Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz` and run `./neuro-fuse-0.1.0/bin/neuro-fuse`. Keep both directories together.
+
+Use a 64-bit Linux system with glibc 2.39 or later, X11 or Wayland, ALSA, udev, a Vulkan loader and a Vulkan driver for your GPU. The portable build links to system libraries. If your distribution uses different package names, check `ldd ./neuro-fuse-0.1.0/bin/neuro-fuse` for missing libraries. On Arch, the package installs the runtime libraries. Choose the Vulkan driver for your hardware. For audio, your sound server may need `pipewire-alsa` or `pulseaudio-alsa`.
+
+The game stores unlocks in `~/.local/share/neuro-fuse/` on Linux. Both Linux downloads use the same directory.
 
 ### Explore each chapter
 
@@ -153,9 +169,13 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-On macOS, run `./package-mac.sh` to create a local app in the Cargo target folder. The script uses Swift for the app icon and applies an ad hoc signature. It uses the optimized development profile. Only the Apple Silicon build has been tested.
+On macOS, run `./package-mac.sh` to create a local app in the Cargo target folder. The script uses Swift for the app icon and applies an ad hoc signature. It uses the optimized development profile.
 
-Run the binary with `--capture` from an empty directory to save a muted sequence of graphics checks. The checks stage combat and menu states for inspection. When running a standalone Cargo binary outside the repository, set `CARGO_MANIFEST_DIR` to the repository root so it can find `assets/`. App bundles include their own assets. Use `--capture --worlds` for the outdoor views, map and relay sites. Use `--capture --collapse-only` for the Vault, gallery routes, corrupted enemies, and changing arena. The Rust tests exercise campaign progress, movement, combat and the interactive routes.
+On Arch Linux, install Rust and the build tools with `sudo pacman -S --needed base-devel rust pkgconf alsa-lib systemd-libs libx11 libxcursor libxi libxrandr libxkbcommon-x11 wayland vulkan-icd-loader`. If you manage Rust through rustup, use your existing toolchain instead of the `rust` package.
+
+Run `./package-linux.sh` as a normal user. It stages the executable, assets, application icon, desktop entry and notices, then writes a portable archive and a checksummed PKGBUILD to `dist/`. On Arch, it invokes `makepkg`. Set `PORTABLE_ONLY=1` to skip that step. The two manual GitHub workflows separate the [native build](.github/workflows/linux-x86_64.yml) from [Arch installation and rendering checks](.github/workflows/package-linux.yml). Use the successful build run ID as the second workflow’s input.
+
+Run the binary with `--capture` from an empty directory to save a muted sequence of graphics checks. The checks stage combat and menu states for inspection. When running a standalone Cargo binary outside the repository, set `CARGO_MANIFEST_DIR` to the repository root so it can find `assets/`. App bundles include their own assets. Use `--capture --smoke` for a single title-screen check. Use `--capture --worlds` for the outdoor views, map and relay sites. Use `--capture --collapse-only` for the Vault, gallery routes, corrupted enemies, and changing arena. The Rust tests exercise campaign progress, movement, combat and the interactive routes.
 
 To inspect the flashbacks, run the binary with `--capture --reels` in an empty folder. You get twelve images per film at selected story beats. Use `--capture --film=3` to export *Behind Glass* at 24 fps as 936 PNGs. Select any film with a number from 1 to 6. The corresponding soundtracks run from `assets/audio/film0.wav` through `film5.wav` in the same order.
 

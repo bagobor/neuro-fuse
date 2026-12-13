@@ -16,6 +16,7 @@ grep -q "0 altered files" /tmp/verified.txt
 desktop-file-validate /usr/share/applications/neuro-fuse.desktop
 test -s /usr/share/icons/hicolor/256x256/apps/neuro-fuse.png
 test -s /usr/share/neuro-fuse/assets/network.wesl
+test -s /usr/share/neuro-fuse/GUIDE.md
 file /usr/bin/neuro-fuse | grep 'ELF 64-bit.*x86-64'
 ldd /usr/bin/neuro-fuse | tee /tmp/linked.txt
 if grep -F 'not found' /tmp/linked.txt; then exit 1; fi
