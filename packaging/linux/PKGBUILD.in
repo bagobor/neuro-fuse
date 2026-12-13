@@ -1,0 +1,21 @@
+# Repackage the locally staged archive. package-linux.sh fills in its version and digest.
+pkgname=neuro-fuse
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="First-person horror adventure inside a failing neural network"
+arch=('x86_64')
+url='https://github.com/bagobor/neuro-fuse'
+depends=('glibc' 'gcc-libs' 'alsa-lib' 'systemd-libs' 'libx11' 'libxcursor'
+         'libxi' 'libxrandr' 'libxkbcommon-x11' 'wayland' 'vulkan-icd-loader')
+optdepends=('vulkan-driver: Vulkan support for your graphics card'
+            'pipewire-alsa: ALSA output through PipeWire'
+            'pulseaudio-alsa: ALSA output through PulseAudio')
+options=('!strip' '!debug')
+source=("Neuro-Fuse-v${pkgver}-Linux-x86_64.tar.gz")
+sha256sums=('@SHA256@')
+
+package() {
+    cd "$srcdir/neuro-fuse-$pkgver"
+    install -Dm755 bin/neuro-fuse "$pkgdir/usr/bin/neuro-fuse"
+    cp -r share "$pkgdir/usr/"
+}

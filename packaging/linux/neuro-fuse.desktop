@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Neuro Fuse
+Comment=Explore three worlds inside a neural network and recover Ada's memories
+Exec=neuro-fuse
+Icon=neuro-fuse
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=horror;shooter;cyberpunk;FPS;
