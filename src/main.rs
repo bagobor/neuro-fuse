@@ -141,15 +141,20 @@ fn main() {
     let capture = std::env::args().any(|arg| arg == "--capture");
     let mut app = App::new();
     let exe = std::env::current_exe().unwrap();
-    let dir = exe.parent().unwrap().join("../Resources/assets");
-    let assets = if dir.join("network.wesl").is_file() {
-        dir
-    } else {
+    let bin = exe.parent().unwrap();
+    // Both the installed Arch package and the portable build use a bin/share layout.
+    let assets = [
+        bin.join("../share/neuro-fuse/assets"),
+        bin.join("../Resources/assets"),
+    ]
+    .into_iter()
+    .find(|p| p.join("network.wesl").is_file())
+    .unwrap_or_else(|| {
         std::path::PathBuf::from(
             std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| ".".into()),
         )
         .join("assets")
-    };
+    });
     app.insert_resource(Session {
         sensitivity: 1.,
         arc: story::Archive::load(capture),
@@ -605,6 +610,10 @@ fn showcase(
     mut exit: MessageWriter<AppExit>,
 ) {
     *frame += 1;
+    if *frame == 105 && std::env::args().any(|a| a == "--smoke") {
+        exit.write(AppExit::Success);
+        return;
+    }
     if *frame == 100 && std::env::args().any(|a| a == "--story-only") {
         *frame = 936;
     } else if *frame == 100 && std::env::args().any(|a| a == "--collapse-only") {
