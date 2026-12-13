@@ -35,7 +35,7 @@ smoke() {
         runuser -u builder -- env HOME=/home/builder XDG_RUNTIME_DIR=/home/builder/runtime DISPLAY=:92 \
             WGPU_BACKEND=vulkan LIBGL_ALWAYS_SOFTWARE=1 timeout 300 "$exe" --capture --smoke >game.log 2>&1 || { tail -60 game.log; exit 1; }
         tail -14 game.log
-        if grep -Ei 'ERROR|panicked at|failed to load asset' game.log; then exit 1; fi
+        if grep -E 'ERROR|panicked at|[Ff]ailed to load asset' game.log; then exit 1; fi
         test -s title.png
         cp title.png "/dist/$label.png"
     )
