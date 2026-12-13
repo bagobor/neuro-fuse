@@ -4,7 +4,7 @@
 
 A single-player first-person horror game set inside a failing neural network. Your sister Ada calls from a scanner. The thing hunting you is a copy of her fear.
 
-**[Download the Apple Silicon Mac prototype](https://github.com/bagobor/neuro-fuse/releases/latest)** · [Watch the 36-second world tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Read the player guide](GUIDE.md)
+**[Download the Apple Silicon Mac prototype](https://github.com/bagobor/neuro-fuse/releases/latest)** · [Watch the 36-second world tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Read the player guide](GUIDE.md) · [Combined development prompt](PROMPT.md)
 
 The game contains flashing lights and sudden sounds. The Mac build uses an ad hoc signature and has no Apple notarization. macOS may block it on first launch. You can also build from source below.
 
