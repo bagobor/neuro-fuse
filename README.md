@@ -1,0 +1,51 @@
+# Neuro Fuse
+
+![Neuro Fuse title screen with a Black Ice sentry](docs/title.jpg)
+
+A single-player first-person horror game set inside a failing neural network. Your sister Ada calls from a scanner. The thing hunting you is a copy of her fear.
+
+**[Download the Apple Silicon Mac prototype](https://github.com/bagobor/neuro-fuse/releases/latest)** · [Watch the 36-second world tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Read the player guide](GUIDE.md)
+
+The game contains flashing lights and sudden sounds. The Mac build uses an ad hoc signature and has no Apple notarization. macOS may block it on first launch. You can also build from source below.
+
+## Inside the network
+
+| Black Ice | Deep Cache | Godhead |
+| --- | --- | --- |
+| ![Moonlit avenues lined with neon cherry trees](docs/black-ice.jpg) | ![A luminous jellyfish above the underwater gardens](docs/deep-cache.jpg) | ![A cathedral floats beside an eclipse](docs/godhead.jpg) |
+| Follow the skyrail through the frozen city. | Shut down the pumps that keep the memories running. | Break the Overlord’s hold on Ada. |
+
+Each chapter has 48 connected sites, five relay challenges and a final encounter. Find the six keepsakes to recover Ada’s story through real-time flashbacks.
+
+![Two sentries close in as a Wraith attacks from the left](docs/squad.jpg)
+
+Monsters share sightings and split up to flank you. Listen for the answering call, break their line of sight and move before they regroup. Enter Neural Collapse to change gravity, open routes to higher platforms and earn double rewards.
+
+## First run
+
+Unzip the Mac release, launch **Neuro Fuse.app** and select **Start Run**. Follow the gold marker. Open the district map with **T** to pin a site.
+
+| Input | Action |
+| --- | --- |
+| WASD, mouse | Move and look |
+| Space, Shift, G | Jump, dash, grapple |
+| Left click, right click, 1–3 | Fire, shatter, switch gear |
+| R | Interact or collect a memory |
+| Q | Hold to absorb cyan shots, tap to parry red shots. Dodge gold shots. |
+| X, C | Discharge a full meter, toggle Neural Collapse |
+| T, Tab, V | District map, memory archive, Neural Vault |
+| F8, Esc | Toggle the outdoor HUD and weapon, pause |
+
+## Build from source
+
+The prototype uses Rust 2024 and Bevy 0.20.1. The repository includes the runtime assets. You can play without installing Blender. Development and testing took place on Apple Silicon with Rust 1.100.
+
+```sh
+git clone https://github.com/bagobor/neuro-fuse.git
+cd neuro-fuse
+cargo run --locked
+```
+
+Use `cargo test --locked` to run the tests. On macOS, `./package-mac.sh` builds an app bundle under the Cargo target directory.
+
+The [guide](GUIDE.md) covers save data, encounters, replaying scenes and regenerating assets. Editable Blender scenes, audio sources and interface generators are in [art/](art/). See [third-party notices](THIRD_PARTY_NOTICES.txt) for component credits.
