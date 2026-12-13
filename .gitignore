@@ -1,0 +1,11 @@
+/target/
+/.DS_Store
+.DS_Store
+*.blend[0-9]*
+__pycache__/
+*.pyc
+*.app/
+*.log
+.env
+.env.*
+/*.png

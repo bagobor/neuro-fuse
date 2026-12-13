@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+*.rs text eol=lf
+*.wav binary
+*.glb binary
+*.blend binary
+*.png binary
+*.jpg binary
