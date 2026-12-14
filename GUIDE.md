@@ -10,33 +10,54 @@ Launch **Neuro Fuse.app** on an Apple Silicon Mac, or run `neuro-fuse` on [Linux
 
 ### Linux x86-64
 
-Download the [Arch package](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst) or the [portable archive](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz). In the same directory, save [SHA256SUMS-linux.txt](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/SHA256SUMS-linux.txt). Check the downloaded file before installing it.
+Download the [Arch package](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/neuro-fuse-0.2.0-1-x86_64.pkg.tar.zst) or the [portable archive](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/Neuro-Fuse-v0.2.0-Linux-x86_64.tar.gz). In the same directory, save [SHA256SUMS-linux.txt](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/SHA256SUMS-linux.txt). Check the downloaded file before installing it.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS-linux.txt
 ```
 
-For Arch Linux, install the local package with `sudo pacman -U ./neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst`. Launch **Neuro Fuse** from the Games menu or type `neuro-fuse`. Uninstall with `sudo pacman -R neuro-fuse`.
+For Arch Linux, install the local package with `sudo pacman -U ./neuro-fuse-0.2.0-1-x86_64.pkg.tar.zst`. Launch **Neuro Fuse** from the Games menu or type `neuro-fuse`. Uninstall with `sudo pacman -R neuro-fuse`.
 
-To play without installing the package, extract the portable archive with `tar -xzf Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz` and run `./neuro-fuse-0.1.0/bin/neuro-fuse`. Keep both directories together.
+To play without installing the package, extract the portable archive with `tar -xzf Neuro-Fuse-v0.2.0-Linux-x86_64.tar.gz` and run `./neuro-fuse-0.2.0/bin/neuro-fuse`. Keep both directories together.
 
-Use a 64-bit Linux system with glibc 2.39 or later, X11 or Wayland, ALSA, udev, a Vulkan loader and a Vulkan driver for your GPU. The portable build links to system libraries. If your distribution uses different package names, check `ldd ./neuro-fuse-0.1.0/bin/neuro-fuse` for missing libraries. On Arch, the package installs the runtime libraries. Choose the Vulkan driver for your hardware. For audio, your sound server may need `pipewire-alsa` or `pulseaudio-alsa`.
+Use a 64-bit Linux system with glibc 2.39 or later, X11 or Wayland, ALSA, udev, a Vulkan loader and a Vulkan driver for your GPU. The portable build links to system libraries. If your distribution uses different package names, check `ldd ./neuro-fuse-0.2.0/bin/neuro-fuse` for missing libraries. On Arch, the package installs the runtime libraries. Choose the Vulkan driver for your hardware. For audio, your sound server may need `pipewire-alsa` or `pulseaudio-alsa`.
 
 The game stores unlocks in `~/.local/share/neuro-fuse/` on Linux. Both Linux downloads use the same directory.
 
+### Combat Lab
+
+Press **F6** on the title screen to fight a hunting pack. Press it again to cycle through ICE, Wraith, Widow and the Overlord, then return to the pack. **F7** toggles slow motion at 32% speed. **Esc** returns to the title. The exercise resets after you win or die. The lab never spends or awards Bits, and leaves your campaign and memories alone.
+
+| Monster | Watch for | Response |
+| --- | --- | --- |
+| ICE | Crossed forearms deflect frontal Pulse hits to the torso and arms. | Fire under the guard or use Volt to break it. |
+| ICE | Two rails mark a shoulder charge. Their color changes when the direction locks. | Step off the line or interrupt the rush with a leg hit. A missed charge leaves the sentry open. |
+| ICE or Overlord | A low arc spreads across the floor. | Jump as the sweep reaches you. |
+| Wraith | The wings fold in, then the body rolls through a five-shot spiral. | Keep moving sideways. Watch for the dive after the volley. |
+| Widow | The creature waits behind cover or freezes when watched. | Keep it in sight. If it commits to a leap, move across the marked lane. |
+| Overlord | The hands lift above its head and a circle closes around the landing point. | Leave the circle, then jump the expanding shockwave. |
+
+Repeated dodges to one side give the group a pattern to anticipate. Watch the lane lock, then change direction. A wounded leader can fall back while a healthier monster takes its place.
+
 ### Explore each chapter
 
-The opening film previews the chapter’s core. You arrive in a connected district outside it. Follow gold markers to restore five relays, then use **R** at the green portal. The original mission and its combat encounters await you on the other side. Finish any detours before you enter.
+Every night, Ren buys two tickets for the last train. One belongs to Ada, the sister the lab told him had died. The station clock always reads 03:14. Listen for her knocks and watch what happens to the ticket as Ren remembers the scan.
 
-| Chapter | Look for | Full tour with patrols |
-| --- | --- | --- |
-| Black Ice | Sakura avenues, the winged Watcher, train lights and covered markets | 10:27–10:40 |
-| Deep Cache | Sunken conservatories, the jellyfish Aurelia and fossil skeletons | 10:33–10:46 |
-| Godhead | Lantern trees, suspended bells, an eclipse and the Red Basilica | 10:45–10:56 |
+Each chapter opens with a 36-second scene rendered live. Press **P** to pause or resume. Switching apps also pauses playback. **Space** skips to the district. During the final call, wait for Ada to tap the glass, then answer with **Space**, **Enter** or a click. **Esc** skips the call.
 
-These are 60 Hz simulation times with a high-accuracy bot. Each tour visited all 48 sites, completed the five challenges, cleared the patrols and collected the twelve side rewards. The direct route took about seven minutes. Both measurements exclude the films and core encounter. Your time will depend on how you fight, navigate and use movement abilities.
+You arrive in the district outside the chapter’s core. Follow gold markers to restore five relays, then use **R** at the green portal. The original mission and its combat encounters await you on the other side. Finish any detours before you enter.
 
-**T** opens the map and pauses combat. Click a destination to pin it, or cycle landmarks with Left and Right, then press Enter. Up and Down cycle all sites. Backspace clears the pin and returns to the next objective. Press **T** or **Esc** to close the map. In the field, the distance marker shows the next turn or target. The map shows the straight-line distance to your selection.
+| Chapter | Route | Full tour | Enemies encountered |
+| --- | --- | --- | --- |
+| Black Ice | Cut between parallel market streets or stay under the skyrail. | 10:06–10:39 | 106–114 |
+| Deep Cache | Follow the canals around the reservoirs. Cross at a sluice to change banks. | 10:47–11:14 | 106–118 |
+| Godhead | Leave the nave for side chapels and return through the cloisters. | 10:35–11:07 | 114–124 |
+
+These ranges come from nine automated tours per chapter at 60 Hz. The test player visited all 48 sites, collected twelve rewards and completed the five relay challenges. Another 27 runs followed the objective markers and reached the gate in 7:17–8:39. Both sets included combat and excluded films and the core fight. The test player aimed with high accuracy, so your time may differ.
+
+Scouts can meet you on a crossing. If a group blocks the approach to a relay, watch the far side for reinforcements. The game eases off after heavy damage and holds back new patrols for eight seconds when you read a journal. You can change routes during a fight. The gate requires the five relays, regardless of your kill count.
+
+**T** opens the map and pauses combat. Click a destination to pin it, or cycle landmarks with Left and Right, then press Enter. Up and Down cycle all sites. Backspace clears the pin and returns to the next objective. Press **T** or **Esc** to close the map. In the field, the distance marker shows the next turn or target. The map shows the distance along the highlighted route. On a bridge it checks both exits.
 
 Follow the violet signs at the forks. Each chapter has six supply caches and six of Ada’s journal entries. Walk through a green supply crystal to recover health and charge. Press **R** at a violet crystal to read Ada’s message. Highlight a recovered journal on the map to read it again. The floating exhibits above the crystals illustrate the messages.
 
@@ -80,7 +101,7 @@ On macOS, the game saves Bits, upgrades, gear, Echoes, chapter access and trials
 
 ### Memory fragments
 
-Look for two keepsakes in each chapter. You can recover them along the main route and the third journal branch. Missed keepsakes also appear in the core. Violet rings and crystal icons distinguish them from the gold mission keys. Move close and press **R** to recover one. Combat pauses for a **39-second real-time flashback**. When the scene ends, you return to the same place with a short grace period. Press **P** to pause or resume the scene. Press **Space** or **Esc** to skip it. If you switch apps, the scene pauses until you come back.
+Look for two keepsakes in each chapter. Look near Site 08 and the third journal in each chapter. Missed keepsakes also appear in the core. Violet rings and crystal icons distinguish them from the gold mission keys. Move close and press **R** to recover one. Combat pauses for a **39-second real-time flashback**. When the scene ends, you return to the same place with a short grace period. Press **P** to pause or resume the scene. Press **Space** or **Esc** to skip it. If you switch apps, the scene pauses until you come back.
 
 Open **Memories** from the menu or press **Tab**. Select a fragment with the mouse, arrow keys or number keys **1–6**. Missing fragments show a location clue. Press **Enter** or click **Play Film** to replay the selected memory. The film returns you to the archive. Hold **Q** or **E** to turn a keepsake, then press **Esc** to return to the game.
 
@@ -124,7 +145,7 @@ Retry in the core restores your core entry score and first-key gift. You keep th
 | F8 | Show or hide the weapon and HUD outdoors. |
 | Tab | Open or close the memory archive. |
 | Enter in the archive | Replay an unlocked film. |
-| P during a flashback | Pause or resume the film. |
+| P during a film | Pause or resume the film. |
 | Space or Esc during a flashback | Skip and return to play or to the archive. |
 | Escape | Pause, resume or leave a menu. |
 | Space, Enter or click during a scene | Skip a film or answer the final call when prompted. |
@@ -149,6 +170,8 @@ Retry in the core restores your core entry score and first-key gift. You keep th
 **Listen for a lull.** The first two chapters use [Michael Booth’s pacing model, slides 78–82](https://cdn.cloudflare.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf#page=78) to vary reinforcement timing. The game tracks incoming fire, pursuit, recent damage and nearby kills. After a peak, reinforcements pause while you finish the fight. Once pressure drops you have five to eight seconds to recover, or until you travel 18 metres. The boss follows its own phases.
 
 ## Animation and music
+
+The contact shapes follow the same procedural joints you see. The new armor and rotating optics use the original joint pivots. Rebuild the attachments with `art/carapace.py` after exporting the base creatures. Run `art/hunt_audio.py` with Blender’s Python to regenerate the nine warning and contact cues.
 
 Heavy steps track ICE and the Overlord. Widows click as their feet land, while a passing Wraith makes a sweeping sound. Each attack has a distinct warning. The music dips during calls and warnings. Cover muffles distant effects, and sounds behind you lose some of their high frequencies. Impacts on a head, the core and outer plates sound different.
 
@@ -175,7 +198,9 @@ On Arch Linux, install Rust and the build tools with `sudo pacman -S --needed ba
 
 Run `./package-linux.sh` as a normal user. It stages the executable, assets, application icon, desktop entry and notices, then writes a portable archive and a checksummed PKGBUILD to `dist/`. On Arch, it invokes `makepkg`. Set `PORTABLE_ONLY=1` to skip that step. The two manual GitHub workflows separate the [native build](.github/workflows/linux-x86_64.yml) from [Arch installation and rendering checks](.github/workflows/package-linux.yml). Use the successful build run ID as the second workflow’s input.
 
-Run the binary with `--capture` from an empty directory to save a muted sequence of graphics checks. The checks stage combat and menu states for inspection. When running a standalone Cargo binary outside the repository, set `CARGO_MANIFEST_DIR` to the repository root so it can find `assets/`. App bundles include their own assets. Use `--capture --smoke` for a single title-screen check. Use `--capture --worlds` for the outdoor views, map and relay sites. Use `--capture --collapse-only` for the Vault, gallery routes, corrupted enemies, and changing arena. The Rust tests exercise campaign progress, movement, combat and the interactive routes.
+Run the binary with `--capture` from an empty directory to save a muted sequence of graphics checks. The checks stage combat and menu states for inspection. When running a standalone Cargo binary outside the repository, set `CARGO_MANIFEST_DIR` to the repository root so it can find `assets/`. App bundles include their own assets. Use `--capture --smoke` for a single title-screen check. Use `--capture --worlds` to check 48 views of the districts, maps, relay sites and live opening patrols. Use `--capture --collapse-only` for the Vault, gallery routes, corrupted enemies, and changing arena. The Rust tests exercise campaign progress, movement, combat and the interactive routes.
+
+Run the game with `--capture --cinema` in an empty folder to inspect 84 shots from the campaign. Use `--capture --reel=1` to export the opening at 24 fps. Reels 1–3 cover the three chapters. Reels 4–6 cover the incomplete ending, Ada’s call up to the prompt and the final scene. Each reel has a matching stereo track in `assets/audio/reel_1.wav` through `reel_6.wav`. The game plays the player’s taps separately.
 
 To inspect the flashbacks, run the binary with `--capture --reels` in an empty folder. You get twelve images per film at selected story beats. Use `--capture --film=3` to export *Behind Glass* at 24 fps as 936 PNGs. Select any film with a number from 1 to 6. The corresponding soundtracks run from `assets/audio/film0.wav` through `film5.wav` in the same order.
 
@@ -195,12 +220,17 @@ To inspect the flashbacks, run the binary with `--capture --reels` in an empty f
 | `src/sfx.rs`, `src/sfx/mixer.rs` | Directional sound cues, contact timing and stereo playback |
 | `src/music.rs` | Synchronized music playback, chapter transitions and pressure response |
 | `src/map.rs`, `src/arena.rs`, `src/arena/` | Collision, traversal, landmarks and exploration |
-| `src/cinema.rs`, `src/ui.rs`, `src/ui/archive.rs` | Live camera moves, radio timing, HUD and memory gallery |
+| `src/cinema.rs`, `src/cinema/` | Camera paths, sets, character movement, dialogue and capture |
+| `src/ui.rs`, `src/ui/archive.rs` | Subtitles, controls, HUD and memory gallery |
 | `src/story.rs`, `src/story/scene.rs` | Collection, save data, gallery and closing scene |
 | `src/story/film.rs`, `src/story/film/` | Playback, camera paths, lighting, props and animation |
 | `art/flashbacks.tsv`, `art/voice_lengths.txt` | Dialogue, start times and recorded speech lengths in seconds |
 | `src/view.rs`, `src/view/`, `assets/*.wesl` | Models, animation, sound triggers, material effects and shaders |
 | `art/` | Editable Blender scenes and asset generators |
+
+To rebuild the film sets and Ren, run `art/nighttrain.py`, `art/pendulum.py` and `art/conductor.py` in Blender. Run the train script again with `-- --sign-only` for the other destination. Run `python3 art/ada_actor.py` to separate Ada’s mouth and eyebrows from the original scanner model.
+
+The campaign uses 36 lines in `art/lines.wav` rendered with CMU Flite voices SLT and RMS. `art/screenplay.tsv` pairs each line with its speaker, start time and sample range. The game uses the voice levels to move each character’s mouth. Run `blender -b --factory-startup -P art/reel_score.py` to mix the six tracks. Run `swift art/screenplay.swift` on macOS to regenerate the subtitles and chapter titles. Rebuild the game after changing the script or dialogue.
 
 To rebuild the new scenery, run `art/vistas.py` and `art/flora.py` in Blender. `art/landscape_audio.py` generates the three environmental loops and discovery cues. Run `swift art/chart.swift` and `swift art/field.swift` on macOS to regenerate the two outdoor interface atlases.
 

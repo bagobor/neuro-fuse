@@ -4,9 +4,9 @@
 
 A single-player first-person horror game set inside a failing neural network. Your sister Ada calls from a scanner. The thing hunting you is a copy of her fear.
 
-**[Arch Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst)** · [Portable Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz) · [Apple Silicon Mac](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-v0.1.0-macOS-arm64.zip)
+**[Arch Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/neuro-fuse-0.2.0-1-x86_64.pkg.tar.zst)** · [Portable Linux x86-64](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/Neuro-Fuse-v0.2.0-Linux-x86_64.tar.gz) · [Apple Silicon Mac](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/Neuro-Fuse-v0.2.0-macOS-arm64.zip)
 
-[World tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.1.0/Neuro-Fuse-Worlds.mp4) · [Player guide](GUIDE.md) · [Combined development prompt](PROMPT.md) · [Release and checksums](https://github.com/bagobor/neuro-fuse/releases/tag/v0.1.0)
+[World tour](https://github.com/bagobor/neuro-fuse/releases/download/v0.2.0/Neuro-Fuse-Worlds.mp4) · [Player guide](GUIDE.md) · [Combined development prompt](PROMPT.md) · [Release and checksums](https://github.com/bagobor/neuro-fuse/releases/tag/v0.2.0)
 
 The game contains flashing lights and sudden sounds.
 
@@ -16,27 +16,34 @@ The game contains flashing lights and sudden sounds.
 | --- | --- | --- |
 | ![Moonlit avenues lined with neon cherry trees](docs/black-ice.jpg) | ![A luminous jellyfish above the underwater gardens](docs/deep-cache.jpg) | ![A cathedral floats beside an eclipse](docs/godhead.jpg) |
 | Follow the skyrail through the frozen city. | Shut down the pumps that keep the memories running. | Break the Overlord’s hold on Ada. |
+| [![Black Ice street grid](docs/black-ice-map.jpg)](docs/black-ice-map.jpg) | [![Deep Cache canal routes](docs/deep-cache-map.jpg)](docs/deep-cache-map.jpg) | [![Godhead chapel paths](docs/godhead-map.jpg)](docs/godhead-map.jpg) |
 
-Each chapter has 48 connected sites, five relay challenges and a final encounter. Find the six keepsakes to recover Ada’s story through real-time flashbacks.
+Choose your route through 48 sites in each chapter. Cut through a market alley in Black Ice, change banks at a sluice in Deep Cache or explore the side chapels of Godhead. Scouts can intercept you on a crossing. Keep an eye on the far side of the relay when the first group falls.
 
-![Two sentries close in as a Wraith attacks from the left](docs/squad.jpg)
+Ren keeps buying two tickets for the last train. The station clock always reads 03:14. Recover six keepsakes to find out what happened to Ada and answer her final call.
+
+![Ren on the last train](docs/night-train.jpg)
+
+## Fight the pack
 
 Monsters share sightings and split up to flank you. Listen for the answering call, break their line of sight and move before they regroup. Enter Neural Collapse to change gravity, open routes to higher platforms and earn double rewards.
+
+![Two sentries close in as a Wraith attacks from the left](docs/squad.jpg)
 
 ## First run
 
 On **Arch Linux x86-64**, download the package above. Run the following commands in the download directory.
 
 ```sh
-sudo pacman -U ./neuro-fuse-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./neuro-fuse-0.2.0-1-x86_64.pkg.tar.zst
 neuro-fuse
 ```
 
 For the **portable Linux x86-64 build**, keep the extracted `bin` and `share` directories together. Launch the game with these commands.
 
 ```sh
-tar -xzf Neuro-Fuse-v0.1.0-Linux-x86_64.tar.gz
-./neuro-fuse-0.1.0/bin/neuro-fuse
+tar -xzf Neuro-Fuse-v0.2.0-Linux-x86_64.tar.gz
+./neuro-fuse-0.2.0/bin/neuro-fuse
 ```
 
 Linux requires glibc 2.39 or later, a compatible graphics driver, a graphical session and the [runtime libraries](GUIDE.md#linux-x86-64). The portable archive includes the game assets and uses your system libraries.
@@ -55,6 +62,8 @@ Select **Start Run** and follow the gold marker. Open the district map with **T*
 | X, C | Discharge a full meter, toggle Neural Collapse |
 | T, Tab, V | District map, memory archive, Neural Vault |
 | F8, Esc | Toggle the outdoor HUD and weapon, pause |
+| F6 on the title screen | Practice with a pack or cycle through individual creatures |
+| P, Space during films | Pause or resume, skip or answer Ada when prompted |
 
 ## Build from source
 
