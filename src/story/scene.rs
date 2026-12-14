@@ -26,7 +26,6 @@ pub struct Audio {
     dialogue: [Handle<AudioSource>; 15],
     recall: Handle<AudioSource>,
     tap: Handle<AudioSource>,
-    shore: Handle<AudioSource>,
 }
 #[derive(Component)]
 pub struct Playing;
@@ -54,7 +53,6 @@ pub fn setup(
         dialogue: std::array::from_fn(|i| server.load(format!("audio/mem{i}.wav"))),
         recall: server.load("audio/recall.wav"),
         tap: server.load("audio/tap.wav"),
-        shore: server.load("audio/shore.wav"),
     });
     let mut cube = Mesh::from(Cuboid::from_length(190.));
     cube.invert_winding().unwrap();
@@ -153,15 +151,6 @@ pub fn camera(s: &Session, cam: &mut Transform, lens: &mut Projection) {
             ROOM,
             39.,
         ),
-        Screen::Reply => {
-            let actor = vec3(-33.5, 2., -3.8);
-            let f = (t / 8.).clamp(0., 1.);
-            (
-                actor + vec3(-0.64 + f * 0.71, 0.08, 3.52 - 1.91 * f),
-                actor,
-                42.,
-            )
-        }
         _ => {
             let f = if s.screen == Screen::Over {
                 1.
@@ -187,21 +176,28 @@ pub fn place(
     s: Res<Session>,
     game: Res<Game>,
     time: Res<Time>,
+    mut backgrounds: ResMut<Assets<Horizon>>,
     mut pieces: Query<PieceData>,
     mut nodes: Query<(&Name, &mut Transform), Without<Piece>>,
 ) {
     let gallery = s.screen == Screen::Memory;
-    let beach = s.screen == Screen::Shore
+    let beach = (s.screen == Screen::Shore && !(17.9..20.57).contains(&s.since))
         || (s.screen == Screen::Over && s.arc.restored)
         || (s.screen == Screen::Flashback
             && s.arc.selected == 0
             && !(16.5..22.4).contains(&s.since)
             && s.since < 33.);
-    let clock = if s.screen == Screen::Flashback {
+    let clock = if matches!(s.screen, Screen::Flashback | Screen::Shore) {
         s.since
     } else {
         time.elapsed_secs()
     };
+    if beach || s.screen == Screen::Shore || (s.screen == Screen::Flashback && s.arc.selected == 0)
+    {
+        for (_, background) in backgrounds.iter_mut() {
+            background.center.w = clock;
+        }
+    }
     let t = s.since;
     for (part, mut tr, mut vis) in &mut pieces {
         if matches!(part, Piece::Siblings) {
@@ -291,25 +287,12 @@ pub fn place(
     }
 }
 
-pub fn dialogue(s: &Session) -> Option<usize> {
-    let t = s.since;
-    match s.screen {
-        Screen::Memory => s.arc.line(t),
-        Screen::Reply if (0.31..4.42).contains(&t) => Some(12),
-        Screen::Reply if (4.57..7.12).contains(&t) => Some(13),
-        Screen::Shore if (1.15..5.7).contains(&t) => Some(14),
-        Screen::Shore if (6.17..10.97).contains(&t) => Some(15),
-        _ => None,
-    }
-}
-
 pub fn sound(
     mut commands: Commands,
     s: Res<Session>,
     bank: Res<Audio>,
     playing: Query<Entity, With<Playing>>,
     mut sync: Local<Sync>,
-    server: Res<AssetServer>,
 ) {
     let change = s.screen != sync.mode || s.arc.serial != sync.serial || sync.muted != s.muted;
     let speak = |c: &mut Commands, h: Handle<AudioSource>, gain: f32| {
@@ -329,26 +312,22 @@ pub fn sound(
             muted: s.muted,
             ..default()
         };
-        if !s.muted {
-            if s.screen == Screen::Memory && s.arc.has(s.arc.selected) && s.since < DURATION {
-                speak(&mut commands, bank.recall.clone(), 0.31);
-            }
-            if s.screen == Screen::Shore {
-                speak(&mut commands, bank.shore.clone(), 0.27);
-            }
+        if !s.muted && s.screen == Screen::Memory && s.arc.has(s.arc.selected) && s.since < DURATION
+        {
+            speak(&mut commands, bank.recall.clone(), 0.31);
         }
     }
     if s.muted {
         return;
     }
-    let line = dialogue(&s);
+    let line = if s.screen == Screen::Memory {
+        s.arc.line(s.since)
+    } else {
+        None
+    };
     if line != sync.last {
         if let Some(n) = line {
-            let voice = if n == 15 {
-                server.load("audio/ada8.wav")
-            } else {
-                bank.dialogue[n].clone()
-            };
+            let voice = bank.dialogue[n].clone();
             speak(&mut commands, voice, 0.68);
         }
         sync.last = line;

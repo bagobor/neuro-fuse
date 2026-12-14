@@ -31,6 +31,7 @@ use std::f32::consts::PI;
 
 #[derive(Resource, Default)]
 pub struct Feedback {
+    tremor: f32,
     pub hit: f32,
     pub damage: f32,
     pub heal: f32,
@@ -65,6 +66,7 @@ pub struct Particle {
 }
 #[derive(Resource)]
 pub struct Art {
+    armor: [Handle<WorldAsset>; 4],
     mutants: [Handle<WorldAsset>; 4],
     ice: Handle<WorldAsset>,
     wraith: Handle<WorldAsset>,
@@ -99,6 +101,13 @@ pub fn setup(
         (7., 4.7, 0.01),
     ];
     let art = Art {
+        armor: [
+            "carapace_ice.glb",
+            "carapace_wraith.glb",
+            "carapace_overlord.glb",
+            "carapace_widow.glb",
+        ]
+        .map(load),
         mutants: [
             "mutant_ice.glb",
             "mutant_wraith.glb",
@@ -286,6 +295,7 @@ pub fn update(
             tr.scale.y = tr.scale.x;
         }
     }
+    fx.tremor *= (-10. * dt).exp();
     fx.rip = (fx.rip - dt).max(0.);
     fx.kick *= (-dt * 16.).exp();
     fx.hit = (fx.hit - 8. * dt).max(0.);
@@ -381,6 +391,32 @@ pub fn update(
                     spray(&mut commands, &art, p + Vec3::Y, 2, 19, 3.8);
                 }
             }
+            EventFx::Gesture(p, gesture) => {
+                use sim::Gesture;
+                match gesture {
+                    Gesture::Deflect => {
+                        spray(&mut commands, &art, p, 0, 13, 3.9);
+                        fx.message = Some(("f-deflect", 0.58));
+                    }
+                    Gesture::Break => {
+                        spray(&mut commands, &art, p, 5, 26, 6.);
+                        effects::shock(&mut commands, &art, p, 5, 1.74, false);
+                        fx.message = Some(("f-unlocked", 0.66));
+                    }
+                    Gesture::Veil => spray(&mut commands, &art, p, 6, 8, 1.9),
+                    Gesture::Land => {
+                        spray(&mut commands, &art, p + Vec3::Y * 0.14, 4, 75, 9.8);
+                        effects::shock(&mut commands, &art, p + Vec3::Y * 0.15, 1, 2.5, false);
+                        fx.tremor = (1. - game.pos.distance(p) / 22.).clamp(0., 1.);
+                    }
+                    Gesture::Crash | Gesture::Shear => {
+                        spray(&mut commands, &art, p + Vec3::Y * 0.43, 4, 19, 4.5);
+                        if gesture == Gesture::Crash {
+                            fx.tremor = 0.49 * (1. - game.pos.distance(p) / 10.).clamp(0., 1.);
+                        }
+                    }
+                }
+            }
             EventFx::Warning(p, _) => {
                 spray(&mut commands, &art, p, 4, 5, 2.);
             }
@@ -469,6 +505,15 @@ pub fn update(
     } else {
         Visibility::Inherited
     };
+    if matches!(session.screen, Screen::Reply | Screen::Shore) {
+        let n = if session.screen == Screen::Reply {
+            5
+        } else {
+            6
+        };
+        cinema::frame(n, &game, session.since, &mut cam, &mut proj);
+        return;
+    }
     if memory {
         story::scene::camera(&session, &mut cam, &mut proj);
         return;
@@ -501,7 +546,7 @@ pub fn update(
     fx.step += dt * 12. * fx.stride;
     let bob = fx.stride * (fx.step * 2.).sin();
     let kick = fx.kick;
-    cam.translation = game.pos;
+    cam.translation = game.pos + vec3((t * 103.).sin(), (t * 82.).cos(), 0.) * fx.tremor * 0.077;
     cam.rotation = Quat::from_euler(
         EulerRot::YXZ,
         game.yaw,
@@ -651,13 +696,18 @@ pub fn sync_entities(
             let mut root = commands.spawn((Actor(id), tf, Visibility::Inherited));
             match kind {
                 0 | 1 | 4 | 5 => {
+                    let i = match kind {
+                        1 => 1,
+                        4 => 2,
+                        5 => 3,
+                        _ => 0,
+                    };
+                    root.with_child((
+                        WorldAssetRoot(art.armor[i].clone()),
+                        Transform::IDENTITY,
+                        Visibility::Inherited,
+                    ));
                     if id != HERO {
-                        let i = match kind {
-                            1 => 1,
-                            4 => 2,
-                            5 => 3,
-                            _ => 0,
-                        };
                         root.with_child((
                             collapse::Mutation,
                             WorldAssetRoot(art.mutants[i].clone()),
@@ -799,6 +849,11 @@ pub fn animate(
                 continue;
             };
             let name = name.as_str();
+            if name == "CarapaceRotor" {
+                let spin = if e.kind == Kind::Boss { 1.35 } else { 0.69 };
+                joint.rotation = Quat::from_rotation_z(t * spin + e.windup * 2.1 + e.calling * 0.6);
+                continue;
+            }
             let Some(zone) = sim::rig::zone(name) else {
                 continue;
             };

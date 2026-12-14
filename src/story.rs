@@ -7,8 +7,8 @@ pub const RELICS: [&str; 6] = [
     "shell", "ticket", "bracelet", "waiver", "recorder", "intercom",
 ];
 pub const DURATION: f32 = 9.5;
-pub const REPLY_AT: f32 = 7.5;
-pub const SHORE_END: f32 = 12.4;
+pub const REPLY_AT: f32 = cinema::duration(5);
+pub const SHORE_END: f32 = cinema::duration(6);
 const ALL: u8 = 0b111111;
 const FOUND: [Vec2; 6] = [
     vec2(1.76, 7.6),
@@ -96,6 +96,9 @@ impl Archive {
         }
     }
     pub fn location(&self, g: &Game, i: usize) -> Option<Vec3> {
+        if g.drill.is_some() {
+            return None;
+        }
         if self.has(i) {
             return None;
         }
@@ -362,7 +365,7 @@ mod tests {
         key(&mut app, Space, Screen::Reply);
         assert_eq!(app.world().resource::<Session>().arc.taps, 0);
         for n in 0..3 {
-            app.world_mut().resource_mut::<Session>().since = 8. + n as f32 * 0.42;
+            app.world_mut().resource_mut::<Session>().since = REPLY_AT + 0.1 + n as f32 * 0.42;
             key(
                 &mut app,
                 Space,

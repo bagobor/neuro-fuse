@@ -1,7 +1,7 @@
 NEURO FUSE  /  THIRD-PARTY NOTICES
 Arch Linux • x86_64 • x86_64-unknown-linux-gnu
 
-This index covers the locked Cargo dependency tree for Neuro Fuse 0.1.0,
+This index covers the locked Cargo dependency tree for Neuro Fuse 0.2.0,
 including build scripts and procedural macros. Some packages run only
 during compilation. License expressions come from Cargo manifests.
 The references after each entry point to the texts below. Identical

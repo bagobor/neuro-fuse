@@ -22,6 +22,10 @@ enum Action {
     Light(f32),
     Pulse,
     Signal,
+    Touch(f32),
+    Bubble(Vec3),
+    Bounce,
+    LooseEnd(usize),
 }
 
 #[derive(Resource)]
@@ -218,7 +222,7 @@ pub fn setup(
             vec3(0.28, 2.22, z + 1.5),
             vec3(0.75, 0.92, 1.),
             350.,
-            Fixed,
+            if i == 5 { Light(350.) } else { Fixed },
         );
         lamp(
             &mut c,
@@ -226,7 +230,7 @@ pub fn setup(
             vec3(-1.04, 1.33, z + 0.32),
             vec3(0.03, 0.87, 1.),
             620.,
-            Fixed,
+            if i == 5 { Light(620.) } else { Fixed },
         );
         lamp(
             &mut c,
@@ -472,9 +476,72 @@ pub fn setup(
         shape(&mut c, 5, &cube, &spark, Arc(j), Transform::IDENTITY);
     }
     model(&mut c, 5, "palm.glb", Glass, Transform::IDENTITY);
+
+    // Contact ripples echo the signal Ren learned at the beach.
+    let ripple = meshes.add(
+        Torus::new(0.985, 1.015)
+            .mesh()
+            .major_resolution(40)
+            .minor_resolution(6),
+    );
+    let film = mats.add(StandardMaterial {
+        base_color: Color::srgba(0.38, 0.91, 1., 0.22),
+        emissive: LinearRgba::rgb(0.04, 0.56, 0.8),
+        alpha_mode: AlphaMode::Blend,
+        ..default()
+    });
+    for (i, hits) in [
+        (2, &[17.8, 18.37, 18.94, 29.4][..]),
+        (5, &[10.8, 11.3, 11.8, 25.3, 25.8, 26.3][..]),
+    ] {
+        for beat in hits {
+            shape(&mut c, i, &ripple, &film, Touch(*beat), Transform::IDENTITY);
+        }
+    }
+    let bubble = meshes.add(Sphere::new(1.).mesh().ico(1).unwrap());
+    let mut seed = Seed(0x20b1e);
+    for _ in 0..72 {
+        let params = vec3(
+            seed.range(-0.92, 0.92),
+            seed.range(0., 1.),
+            seed.range(0., 1.),
+        );
+        shape(
+            &mut c,
+            2,
+            &bubble,
+            &film,
+            Bubble(params),
+            Transform::IDENTITY,
+        );
+    }
+    for j in 0..4 {
+        shape(
+            &mut c,
+            5,
+            &cube,
+            if j == 1 { &rubber } else { &cable },
+            LooseEnd(j),
+            Transform::IDENTITY,
+        );
+    }
+    // Each practical light moves with the object casting its reflection.
+    for (i, tint) in [
+        vec3(1., 0.58, 0.28),
+        vec3(0.04, 0.75, 1.),
+        vec3(0.25, 0.88, 1.),
+        vec3(1., 0.12, 0.05),
+        vec3(1., 0.09, 0.025),
+        vec3(1., 0.54, 0.29),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        lamp(&mut c, i, Vec3::ZERO, tint, 0., Bounce);
+    }
 }
 
-fn knocks(t: f32, beats: &[f32]) -> f32 {
+pub(super) fn knocks(t: f32, beats: &[f32]) -> f32 {
     beats
         .iter()
         .map(|b| peak(t, *b, 0.079))
@@ -580,10 +647,10 @@ fn arm(t: f32, left: bool) -> Option<Transform> {
     }
 }
 fn node_pose(name: &str, i: usize, t: f32, tr: &mut Transform, v: &mut Visibility, phase: f32) {
-    let beat = if i == 4 && (20.25..26.87).contains(&t) {
+    let beat = if i == 4 && t >= 26.87 {
         t - 7.07
     } else {
-        t
+        shots::recording_time(i, t)
     };
     match name {
         "Beacon" => tr.rotation = Quat::from_rotation_y(t * 0.96),
@@ -616,7 +683,9 @@ fn node_pose(name: &str, i: usize, t: f32, tr: &mut Transform, v: &mut Visibilit
             if name == "AdaLids" {
                 let blink = [3.48, 10.03, 14.12, 17.3, 23.19, 30.47, 35.81]
                     .iter()
-                    .any(|time| (beat - time).abs() < 0.092);
+                    .any(|time| (beat - time).abs() < 0.082)
+                    || i == 5 && (22.97..23.43).contains(&t)
+                    || i == 4 && (12.89..13.55).contains(&beat);
                 *v = if blink {
                     Visibility::Inherited
                 } else {
@@ -637,11 +706,19 @@ fn node_pose(name: &str, i: usize, t: f32, tr: &mut Transform, v: &mut Visibilit
             } else {
                 0.
             };
+            let hand = match i {
+                2 => progress(t, 13., 16.1) - progress(t, 18.8, 20.4) + 0.55 * peak(t, 29.4, 1.19),
+                3 => progress(t, 13.2, 17.6) - progress(t, 18.6, 20.4),
+                4 => 0.68 * peak(beat, 16.8, 1.12),
+                _ => progress(t, 8.49, 10.16) - progress(t, 11.8, 13.7),
+            };
+            let recoil = if i == 5 { peak(t, 23.21, 0.35) } else { 0. };
+            let lift = if i == 4 { peak(beat, 13.25, 0.66) } else { 0. };
             tr.rotation = Quat::from_euler(
                 EulerRot::YXZ,
-                0.105 * (beat * 0.79).sin() + 0.066 * lean,
-                0.055 * (beat * 0.91).cos() + 0.026 * lean,
-                0.047 * (beat * 1.23).sin() - 0.019,
+                0.066 * (beat * 0.79).sin() + 0.113 * lean + 0.185 * hand,
+                0.037 * (beat * 0.91).cos() + 0.038 * lean + 0.13 * recoil + 0.12 * lift,
+                0.043 * (beat * 1.23).sin() - 0.019 - 0.065 * hand - 0.041 * lean,
             );
         }
         "AdaHand" => {
@@ -655,9 +732,13 @@ fn node_pose(name: &str, i: usize, t: f32, tr: &mut Transform, v: &mut Visibilit
         }
         "ScanBand" => {
             tr.translation.y = if i == 2 {
-                0.43 + 2.07 * progress(t, 9.7, 16.25) - 1.96 * progress(t, 30., 38.6)
+                0.43 + 2.07 * progress(t, 9.7, 16.25) - 1.96 * progress(t, 29.6, 33.52)
+            } else if i == 5 {
+                0.72 + 0.66 * (1. - progress(t, 22.95, 23.19)) * (0.56 + 0.44 * (t * 0.93).cos())
+            } else if i == 4 {
+                0.47 + 2.05 * (progress(beat, 12.94, 16.64) - progress(beat, 19.97, 22.21))
             } else {
-                1.45 + (beat * 0.99 + 0.64).cos() * 1.02
+                1.32 + (beat * 0.99 + 0.64).cos() * 0.92
             }
         }
         "Drift" => {
@@ -701,6 +782,31 @@ fn node_pose(name: &str, i: usize, t: f32, tr: &mut Transform, v: &mut Visibilit
         _ => {}
     }
 }
+// The five authored strokes follow the scratch track. Leave a short lift
+// between them so the crossbar never draws a connecting diagonal.
+fn pen_position(t: f32, path: &[(u32, Vec3)]) -> f32 {
+    let beats = [
+        (22., 22.34),
+        (22.47, 22.88),
+        (23., 23.92),
+        (24.06, 24.62),
+        (24.67, 25.6),
+    ];
+    for (stroke, (start, end)) in beats.into_iter().enumerate() {
+        let first = path.partition_point(|p| p.0 < stroke as u32);
+        let last = path.partition_point(|p| p.0 <= stroke as u32) - 1;
+        if t <= end {
+            return first as f32 + progress(t, start, end) * (last - first) as f32;
+        }
+        if let Some((next, _)) = beats.get(stroke + 1)
+            && t < *next
+        {
+            return last as f32 + progress(t, end, *next);
+        }
+    }
+    (path.len() - 1) as f32
+}
+
 type RootData<'a> = (
     &'a Set,
     &'a mut Visibility,
@@ -709,6 +815,10 @@ type RootData<'a> = (
     Option<&'a WorldAssetRoot>,
 );
 type NodeData<'a> = (&'a Name, &'a mut Transform, &'a mut Visibility);
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Bevy injects scene, hierarchy and lens state separately"
+)]
 pub fn direct(
     mut c: Commands,
     session: Res<Session>,
@@ -717,6 +827,7 @@ pub fn direct(
     links: Query<&Children>,
     mut nodes: Query<NodeData, Without<Set>>,
     lens: Single<(Entity, Option<&mut DepthOfField>), With<Camera3d>>,
+    mut was_playing: Local<bool>,
 ) {
     let playing = session.screen == Screen::Flashback;
     let i = session.arc.selected;
@@ -727,8 +838,16 @@ pub fn direct(
         let setting = DepthOfField {
             mode: DepthOfFieldMode::Gaussian,
             focal_distance: focus,
-            aperture_f_stops: if focus < 0.65 { 5.6 } else { 1.8 },
-            max_circle_of_confusion_diameter: 11.,
+            aperture_f_stops: if i == 0 && (16.5..22.4).contains(&t) {
+                4.2
+            } else if focus < 0.72 {
+                3.6
+            } else if i == 4 && t >= 32.2 {
+                1.15
+            } else {
+                1.56
+            },
+            max_circle_of_confusion_diameter: 14.,
             ..default()
         };
         if let Some(mut dof) = blur {
@@ -736,10 +855,17 @@ pub fn direct(
         } else {
             c.entity(id).insert(setting);
         }
-    } else if blur.is_some() {
+    } else if *was_playing
+        && blur.is_some()
+        && !matches!(session.screen, Screen::Film | Screen::Reply | Screen::Shore)
+    {
         c.entity(id).remove::<DepthOfField>();
     }
-    let progress_ink = (t - 22.).clamp(0., 3.6) / 3.6 * (ink.0.len() - 1) as f32;
+    if !playing && !*was_playing {
+        return;
+    }
+    *was_playing = playing;
+    let progress_ink = pen_position(t, &ink.0);
     for (entity, (&Set(index, role), mut vis, mut tr, light, root)) in &mut roots {
         if !playing || index != i {
             if *vis != Visibility::Hidden {
@@ -840,7 +966,7 @@ pub fn direct(
                     } else {
                         0.
                     };
-                let tip = p.lerp(q, progress_ink.fract()) + Vec3::Y * (lift + 0.0002);
+                let tip = p.lerp(q, progress_ink - k as f32) + Vec3::Y * (lift + 0.0002);
                 *tr = world(
                     i,
                     form(tip, Quat::from_rotation_y(0.18 * (t * 2.84).sin()), 1.),
@@ -882,12 +1008,91 @@ pub fn direct(
                 tr.scale.y = h;
             }
             Mote(p) => {
+                let t = shots::recording_time(i, t);
                 tr.translation = origin(i)
                     + vec3(
                         p.x + 0.22 * (t + p.z).sin(),
                         (p.y + t * 0.138).rem_euclid(4.5),
                         p.z,
                     );
+            }
+            Touch(at) => {
+                let age = t - at;
+                seen = (0.0..0.51).contains(&age);
+                if seen {
+                    let u = age / 0.51;
+                    let radius = 0.016 + 0.17 * ease(u);
+                    let p = vec3(0.222, 1.886, if i == 2 { 0.643 } else { -2.957 });
+                    tr.translation = origin(i) + p + Vec3::Z * (u * 0.009);
+                    tr.rotation = Quat::from_rotation_y(0.33) * Quat::from_rotation_x(FRAC_PI_2);
+                    tr.scale = vec3(radius, radius * (1. - u), radius);
+                    seen = u < 0.91;
+                }
+            }
+            Bubble(a) => {
+                let u = (a.y + t * (0.21 + 0.19 * a.z)).fract();
+                let y = 0.44 + 2.08 * u;
+                let x = a.x * 0.55 + 0.014 * (t * 5.1 + a.z * 13.).sin();
+                let z = (0.334 - x * x).max(0.).sqrt();
+                let water = 0.468 + 2.12 * progress(t, 9.36, 16.48);
+                let rise = (water - y).clamp(0., 0.17) / 0.17;
+                seen = rise > 0. && (9.36..39.).contains(&t);
+                tr.translation = origin(i) + vec3(x, y, z);
+                let size = (0.0023 + 0.0065 * a.z * a.z) * rise;
+                tr.scale = vec3(size, size * 1.2, size);
+            }
+            LooseEnd(j) => {
+                let age = t - 22.95;
+                seen = (0.0..5.4).contains(&age);
+                if seen {
+                    let p = vec3(2.2 + (j as f32 - 1.5) * 0.124, 1., -0.386);
+                    let swing = 0.64 * (age * 16. + j as f32 * 0.4).sin() * (-2.5 * age).exp();
+                    let bend = progress(age, 0., 0.68) * 1.44 + swing;
+                    let tip = p + vec3(
+                        0.068 * (age * 8. + j as f32).cos(),
+                        0.31 * bend.cos(),
+                        0.31 * bend.sin() + 0.07,
+                    );
+                    *tr = world(i, rod(p, tip, 0.022));
+                }
+            }
+            Bounce => {
+                let beat = shots::recording_time(i, t);
+                let taps = knocks(t, &[17.8, 18.37, 18.94, 29.4]);
+                let (p, strength) = match i {
+                    0 if t < 16.5 => (
+                        vec3(2.13 + 0.21 * (t * 0.93).sin(), 0.24, 2.25),
+                        5.1 + 5. * peak(t, 8.47, 1.2),
+                    ),
+                    0 if t < 33. => (
+                        vec3(4., 1.5, 5.85),
+                        8. + 7. * knocks(t, &[17.7, 18.2, 18.7]),
+                    ),
+                    0 => (vec3(1.36, 1.51, 4.43), 5. + 4.2 * progress(t, 34., 36.1)),
+                    1 => (
+                        vec3(0.04, 1.29, 0.28),
+                        5.74 * (progress(t, 10.8, 11.4) - progress(t, 16.77, 17.42)),
+                    ),
+                    2 => (
+                        vec3(0.13, 0.55 + 1.87 * progress(t, 9.36, 16.48), 0.81),
+                        22. + 17. * taps,
+                    ),
+                    3 => (vec3(0.05, 1.24, 0.22), 8.82 * peak(t, 28.9, 0.41)),
+                    4 => (
+                        vec3(0., 1.59, 0.49),
+                        13. * (1. - progress(t, 31.95, 32.12))
+                            * (0.33 + 0.67 * (beat * 6.2).sin().abs()),
+                    ),
+                    _ => (
+                        vec3(-0.36, 2.12, -2.48),
+                        31. * progress(t, 23.4, 25.) + 161. * progress(t, 30.2, 36.4),
+                    ),
+                };
+                tr.translation = origin(i) + p;
+                if let Some(mut l) = light {
+                    l.intensity = strength;
+                }
+                seen = strength > 0.001;
             }
             Light(_) | Pulse | Signal => {
                 let active = if i == 5 {
@@ -899,11 +1104,20 @@ pub fn direct(
                 };
                 if let Some(mut l) = light {
                     l.intensity = match role {
-                        Light(base) => base * active * (0.93 + 0.07 * (t * 7.1).cos()),
+                        Light(base) => {
+                            let beat = shots::recording_time(i, t);
+                            let pulse = if i == 3 {
+                                let phase = beat * (0.86 + 0.018 * beat);
+                                0.91 + 0.09 * ((2. * PI) * phase).cos()
+                            } else {
+                                0.93 + 0.07 * (beat * 7.1).cos()
+                            };
+                            base * active * pulse
+                        }
                         Pulse => match i {
-                            2 => 360. + 2580. * progress(t, 30., 36.),
+                            2 => 180. + 1960. * progress(t, 30., 36.),
                             3 => 280. + 1870. * peak(t, 28.9, 0.81),
-                            4 => 140. + 4110. * alarm(t),
+                            4 => 140. + 4110. * alarm(shots::recording_time(i, t)),
                             _ => 55. + 901. * (t * 4.28).sin().abs() * active,
                         },
                         _ => {

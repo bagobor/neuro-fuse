@@ -2,6 +2,15 @@ use super::*;
 
 pub(super) const RADIUS: f32 = 0.64;
 
+#[derive(Default)]
+pub(super) struct Hunt {
+    watched: bool,
+    blind_until: f32,
+    burst_until: f32,
+    next_burst: f32,
+    line: Vec2,
+}
+
 impl Enemy {
     pub(super) fn stalk(&mut self, ctx: &Context, group: &Group, visible: bool, dt: f32) -> bool {
         if self.recovery > 1. {
@@ -10,29 +19,61 @@ impl Enemy {
         let offset = self.center() - self.mind.last;
         let range = offset.xz().length();
         let watched = visible && ctx.look.dot(offset.normalize_or_zero()) > 0.932;
+        let now = ctx.time;
+        let cover = ctx.follow == Some(self.id);
         if watched && range > 2.4 {
+            self.mind.hunt.watched = true;
+            self.mind.hunt.burst_until = now;
             return false;
         }
+        let released = std::mem::take(&mut self.mind.hunt.watched);
         if visible
             && range <= 7.8
             && self.recovery <= 0.
             && group.committed < 2
             && ctx.target.y < 3.1
             && (range < 2.4
-                || obstacle(ctx.layout.level, self.pos.xz(), ctx.target.xz(), RADIUS).is_none())
+                || self.can_step(ctx, -offset.xz().clamp_length_max((range - 0.85).max(0.))))
         {
+            self.mind.hunt.burst_until = now;
             return true;
         }
-        let mut velocity = self.steer(ctx, group, visible, dt) * 1.34;
-        if visible && range > 4. {
-            let side = (ctx.time * 9. + self.id as f32).sin();
-            let weave = offset.xz().normalize_or_zero().perp() * side * 5.2;
-            let probe = self.pos.xz() + (velocity + weave) * 0.22;
-            if obstacle(ctx.layout.level, self.pos.xz(), probe, RADIUS).is_none()
-                && wall(ctx.layout, self.pos.xz(), probe - self.pos.xz()) >= 1.
-            {
-                velocity += weave * (1. - 0.5 * self.impairment(Zone::Legs));
+        // Wait just outside sight when an ally can spot for us, then cut
+        // across the exit. A call from the ranged attacker releases the hold.
+        if !visible && ctx.report.is_some() && !cover && (4.5..13.).contains(&range) {
+            let hunt = &mut self.mind.hunt;
+            if hunt.next_burst <= now {
+                hunt.blind_until = now + 0.42;
+                hunt.next_burst = now + 3.4;
             }
+            if now < hunt.blind_until {
+                return false;
+            }
+        }
+        let mut velocity = self.steer(ctx, group, visible, dt) * 1.34;
+        if visible
+            && range > 7.8
+            && self.mind.hunt.next_burst <= now
+            && (released || cover || range < 13.5)
+        {
+            let toward = -offset.xz().normalize_or_zero();
+            let lateral = match self.post {
+                Post::Wing(v) => v,
+                _ => toward.perp() * if self.id.is_multiple_of(2) { 1. } else { -1. },
+            };
+            let line = (toward + lateral * if cover { 0.18 } else { 0.74 }).normalize_or_zero();
+            self.mind.hunt.next_burst = now + 1.97;
+            if self.can_step(ctx, line * 3.4) {
+                self.mind.hunt.line = line;
+                self.mind.hunt.burst_until = now + 0.45;
+            }
+        }
+        let hunt = &self.mind.hunt;
+        if visible && now < hunt.burst_until {
+            let remain = (hunt.burst_until - now) / 0.45;
+            let weight = ((1. - remain) * 5.).min(remain * 4.).clamp(0., 1.);
+            let speed = 9.1 * (1. - 0.5 * self.impairment(Zone::Legs));
+            velocity = velocity.lerp(hunt.line * speed, weight);
         }
         slide(ctx.layout, &mut self.pos, velocity * dt, RADIUS);
         false
@@ -83,5 +124,53 @@ impl Enemy {
         let closing = (speed - ctx.trail.velocity.xz().dot(aim)).clamp(10., 27.);
         let graze = (to_player.perp_dot(aim) / 1.06).abs().min(1.);
         ((8. + closing * 0.53) * force * (1. - 0.47 * graze * graze)).round() as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widow_breaks_cover_at_a_teammates_signal_and_freezes_mid_bound() {
+        let mut g = Game::new();
+        g.enemies.clear();
+        g.spawn(Kind::Widow, vec3(8., 0., 3.));
+        g.pos.x = 8.;
+        let actor = &mut g.enemies[0];
+        let mut ctx = Context {
+            layout: g.circuit.layout(),
+            time: 0.1,
+            target: g.pos,
+            look: Vec3::Z,
+            weapon: Weapon::Pulse,
+            trail: &g.trail,
+            report: Some(g.pos),
+            follow: None,
+            dodge_bias: 0.,
+            caution: 0.,
+            guard: false,
+        };
+        let dt = 1. / 60.;
+        let start = actor.pos;
+        actor.face(&ctx, false, dt);
+        actor.stalk(&ctx, &Group::default(), false, dt);
+        assert_eq!(actor.pos, start);
+        ctx.follow = Some(actor.id);
+        actor.stalk(&ctx, &Group::default(), false, dt);
+        assert!(actor.pos.distance(start) > 0.02);
+        actor.pos = vec3(0., 0., 0.);
+        ctx.target.x = 0.;
+        ctx.time = 4.;
+        actor.face(&ctx, true, dt);
+        for _ in 0..12 {
+            actor.stalk(&ctx, &Group::default(), true, dt);
+            ctx.time += dt;
+        }
+        let end = actor.pos;
+        assert!(end.length() > 1.15);
+        ctx.look = (actor.center() - ctx.target).normalize();
+        actor.stalk(&ctx, &Group::default(), true, dt);
+        assert_eq!(actor.pos, end);
     }
 }

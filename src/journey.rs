@@ -81,11 +81,12 @@ pub fn inspect(
     mut f: Local<usize>,
     mut quit: MessageWriter<AppExit>,
 ) {
-    let chapter = 1 + *f / 278;
-    let step = *f % 278;
+    const FRAMES: usize = 412;
+    let chapter = 1 + *f / FRAMES;
+    let step = *f % FRAMES;
     *f += 1;
     if chapter > 3 {
-        if *f > 850 {
+        if *f > 3 * FRAMES + 16 {
             quit.write(AppExit::Success);
         }
         return;
@@ -98,7 +99,9 @@ pub fn inspect(
         s.show(Screen::Running);
         s.arc = story::Archive::default();
     }
-    g.time += 1. / 30.;
+    if step < 270 {
+        g.time += 1. / 30.;
+    }
     g.events.clear();
     let view = |g: &mut Game, pos: Vec3, dir: Vec2, pitch: f32| {
         g.pos = pos;
@@ -118,9 +121,9 @@ pub fn inspect(
         s.show(Screen::Running);
         let j = if step == 92 { 3 } else { 6 };
         let a = w.nodes[j];
-        let b = w.nodes[j + 1];
-        let dir = (b.p - a.p).normalize();
-        view(&mut g, at(a.p + dir * (a.r - 4.5), 1.65), dir, 0.057);
+        let b = w.nodes[w.inbound(j)];
+        let dir = (a.p - b.p).normalize();
+        view(&mut g, at(b.p + dir * (b.r - 4.5), 1.65), dir, 0.057);
     } else if step == 126 || step == 143 {
         let which = if step == 126 {
             Trial::Locks
@@ -139,7 +142,7 @@ pub fn inspect(
     } else if step == 160 {
         let i = 37;
         let n = w.nodes[i];
-        let dir = (n.p - w.nodes[i - 1].p).normalize();
+        let dir = (n.p - w.nodes[w.inbound(i)].p).normalize();
         view(&mut g, at(n.p - dir * 16., 1.65), dir, 0.21);
         g.survey.marked = Some(i);
     } else if step == 177 {
@@ -147,7 +150,7 @@ pub fn inspect(
         let n = w.nodes[i];
         g.survey.marked = None;
         g.survey.relays = 31;
-        let dir = (n.p - w.nodes[i - 1].p).normalize();
+        let dir = (n.p - w.nodes[w.inbound(i)].p).normalize();
         view(&mut g, at(n.p - dir * 18., 1.65), dir, 0.16);
     } else if step == 197 || step == 216 || step == 235 || step == 254 {
         s.scenic = step != 254;
@@ -158,7 +161,7 @@ pub fn inspect(
             _ => 41,
         };
         let n = w.nodes[i];
-        let d = (n.p - w.nodes[if i == 36 { 2 } else { i - 1 }].p).normalize();
+        let d = (n.p - w.nodes[w.inbound(i)].p).normalize();
         let length = if i >= 36 { 16. } else { 47. };
         view(
             &mut g,
@@ -170,6 +173,23 @@ pub fn inspect(
             g.survey.rewards |= 1 << 5;
             g.survey.visited |= 1 << 41;
             g.survey.alert(sim::field::Notice::Log(2), 8.);
+        }
+    }
+    if step >= 270 {
+        if step == 270 {
+            g.depart(None);
+            g.pitch = 0.;
+            s.scenic = false;
+        }
+        // Walk onto the first span using live patrol and pursuit logic.
+        for _ in 0..3 {
+            g.step(
+                InputFrame {
+                    movement: Vec2::Y,
+                    ..default()
+                },
+                1. / 60.,
+            );
         }
     }
     let key = match step {
@@ -186,6 +206,9 @@ pub fn inspect(
         228 => "hub",
         248 => "supply",
         268 => "journal",
+        352 => "breach",
+        375 => "patrol",
+        394 => "rush",
         _ => return,
     };
     c.spawn(Screenshot::image(target.0.clone()))

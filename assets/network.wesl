@@ -163,11 +163,6 @@ fn deck(p:vec3<f32>,d:vec3<f32>,t:f32)->vec3<f32> {
         let wave=scene[12].x;
         let girder=fract(xz/8.+0.5)-0.5;
         let grout=min(abs(girder.x),abs(girder.y))*8.;
-        let q=xz-scene[1].xy;
-        let run=length(q);
-        let sector=atan2(q.y,q.x);
-        let lane=abs(run-scene[1].z+1.);
-        let pin=abs(run-7.8);
         var base=vec3<f32>(0.11,0.063,0.25);
         var accent=vec3<f32>(1.,0.01,0.41);
         if(wave==2.){base=vec3<f32>(0.016,0.195,0.165);accent=vec3<f32>(0.39,0.95,0.22);}
@@ -182,16 +177,29 @@ fn deck(p:vec3<f32>,d:vec3<f32>,t:f32)->vec3<f32> {
         col+=cyan*0.27*(stroke(grout-0.12,0.015,aa)+stroke(grout,0.023,aa))*step(0.7,hash(floor(xz*0.5)));
         col*=1.-0.8*stroke(seam,0.009,aa);
         col+=base*0.43*stroke(seam-0.028,0.002,aa);
-        col+=cyan*(stroke(lane,0.048,aa)*0.61+0.24*exp(-lane*1.84));
-        col+=accent*step(0.36,fract(sector*16.55))*(stroke(pin,0.04,aa)+0.12*exp(-pin*3.4));
-        col+=base*0.59*stroke(run-8.21,0.034,aa);
-        if(wave==2.){
+        // Keep the paving fixed in world space as the player passes from block to block.
+        if(wave==1.){
+            let grid=abs(fract((xz+vec2<f32>(3.5,8.))/16.)-0.5)*16.;
+            let rail=min(grid.x,grid.y);
+            let dash=step(0.4,fract((xz.x+xz.y)*0.29));
+            col+=cyan*0.38*(stroke(rail,0.043,aa)+stroke(rail-0.21,0.022,aa));
+            col+=accent*dash*(stroke(rail-0.48,0.052,aa)+0.14*exp(-rail*1.24));
+        }else if(wave==2.){
             let algae=mist(xz*0.95+vec2<f32>(-t*0.18,t*0.073));
+            let bend_x=xz.x+2.6*sin(xz.y*0.106)+1.29*sin(xz.y*0.247);
+            let channel=abs(fract(bend_x/12.)-0.5)*12.;
+            let current=0.46+0.38*sin(xz.y*1.8+algae*4.+t*2.8);
             col+=cyan*0.22*exp(-abs(algae-0.5)*55.)*wet;
-        }
-        if(wave==3.){
+            col+=cyan*(0.38*stroke(channel-1.2,0.041,aa)+current*wet*exp(-channel*0.98));
+            col+=accent*0.26*stroke(channel-1.43,0.024,aa);
+        }else{
             let gap=abs(2.*mist(xz*0.62)-1.);
+            let nave=vec2<f32>(xz.x*0.14,xz.y*0.08);
+            let stone=abs(fract(vec2<f32>(nave.x+nave.y,nave.x-nave.y))-0.5);
+            let inset=min(stone.x,stone.y)*6.;
             col+=accent*0.81*exp(-gap*52.)*wet;
+            col+=base*0.82*stroke(inset-0.14,0.03,aa);
+            col+=cyan*(0.26*stroke(inset,0.038,aa)+0.6*stroke(length(stone)*6.,0.18,aa));
         }
         let fog=1.-exp(-pow(length(xz-view.world_position.xz)*0.0058,2.));
         col=mix(col,base*0.68,fog);

@@ -58,6 +58,10 @@ func label(_ key:String,_ value:String,_ size:CGFloat=17,_ kern:CGFloat=1.1,_ fo
 }
 
 for (key,value) in [
+ ("deflect","ARMORED   /   AIM LOW OR USE VOLT"),("unlocked","GUARD BROKEN"),
+ ("rush","RUSH   /   SIDESTEP"),("sweep","SWEEP   /   JUMP"),("spin","SPIRAL   /   STRAFE"),("quake","SLAM   /   MOVE"),("pulse","SHOCKWAVE   /   JUMP"),
+ ("try","F6   COMBAT LAB"),("lab0","HUNTING PACK"),("lab1","ICE"),("lab2","WRAITH"),("lab3","WIDOW"),("lab4","OVERLORD"),
+ ("next","F6   NEXT ENEMY"),("slow","F7   SLOW MOTION"),("real","F7   NORMAL SPEED"),("leaveLab","ESC  EXIT LAB"),("replay","RESETTING SIMULATION"),
  ("route","RELAYS"),("map","T   DISTRICT MAP"),("side","VIOLET TRAIL   /   OPTIONAL"),("up","G   GRAPPLE TO THE TOWER"),
  ("interact","R   RESTORE RELAY"),("read","R   READ ADA’S JOURNAL"),("leave","R   ENTER THE CORE"),
  ("access","FIVE RELAYS REQUIRED"),("shield","STAND IN THE GOLD RING"),("touch","CROSS ALL THREE GOLD PLATES"),

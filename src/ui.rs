@@ -24,6 +24,7 @@ pub struct Atlas {
     extra: Handle<Image>,
     chart: Handle<Image>,
     field: Handle<Image>,
+    cinema: Handle<Image>,
     frames: HashMap<&'static str, Rect>,
 }
 
@@ -36,6 +37,7 @@ pub fn setup(mut commands: Commands, server: Res<AssetServer>) {
         .chain(include_str!("../assets/vault.txt").lines())
         .chain(include_str!("../assets/chart.txt").lines())
         .chain(include_str!("../assets/field.txt").lines())
+        .chain(include_str!("../assets/screenplay.txt").lines())
     {
         let mut tokens = line.split_whitespace();
         let name = tokens.next().unwrap();
@@ -52,6 +54,7 @@ pub fn setup(mut commands: Commands, server: Res<AssetServer>) {
         extra: server.load("vault.png"),
         chart: server.load("chart.png"),
         field: server.load("field.png"),
+        cinema: server.load("screenplay.png"),
         frames,
     });
     for i in 0..290 {
@@ -158,6 +161,7 @@ impl Canvas<'_> {
             Some("v-") => 1,
             Some("m-") => 2,
             Some("f-") => 3,
+            Some("c-") => 4,
             _ => 0,
         }
     }
@@ -326,68 +330,137 @@ impl Canvas<'_> {
         );
         self.put("f", x + 190., y, 1., screen);
         self.put("screen", x + 230., y + 1., 1., screen);
+        if s.screen == Screen::Title {
+            self.stretch("pixel", x + 388., y - 3., 202., 38., INK.with_alpha(0.79));
+            self.put("f-try", x + 401., y + 4., 1., CYAN);
+        }
     }
-    fn film(&mut self, l: &Layout, time: f32, n: usize) {
-        let phase = (time / cinema::duration(n)).clamp(0., 1.);
-        let ink = Color::BLACK;
-        let slide = if n == 4 {
+    fn film(&mut self, l: &Layout, s: &Session, n: usize) {
+        let t = s.since;
+        let (w, h) = (l.w, l.h);
+        let len = cinema::duration(n);
+        let ramp = |x: f32| (x.clamp(0., 1.)).powi(2);
+        let curtain = if n <= 3 {
+            1. - ramp((t - len + 0.74) / 0.74)
+        } else {
             1.
-        } else {
-            (1. - (phase - 0.94).max(0.) / 0.06).clamp(0., 1.)
         };
-        let bar = l.h * 0.098 * slide;
-        self.stretch("pixel", 0., 0., l.w, bar, ink);
-        self.stretch("pixel", 0., l.h - bar, l.w, bar, ink);
-        let fade = if n == 4 {
-            0.
-        } else {
-            ((time - 0.01) * 2.6).clamp(0., 1.) * ((4.42 - time) * 2.4).clamp(0., 1.)
+        let bar = h * 0.104 * curtain;
+        let flash = |at: f32, span: f32| (-((t - at) / span).powi(2)).exp();
+        let cut = match n {
+            1 => flash(24.97, 0.11) * 0.27 + flash(32.63, 0.19) * 0.67,
+            2 => flash(24.82, 0.14) * 0.70 + flash(32.50, 0.25) * 0.42,
+            3 => flash(16.57, 0.14) * 0.72 + flash(32.51, 0.24) * 0.84,
+            4 => flash(8.82, 0.09) * 0.54,
+            6 => flash(3.1, 0.19) * 0.31 + flash(3.75, 0.27) * 0.54 + flash(11.44, 0.42) * 0.84,
+            _ => 0.,
         };
-        self.stretch(
-            "fade",
-            0.,
-            0.,
-            l.w,
-            l.h,
-            Color::WHITE.with_alpha(fade * 0.7),
-        );
-        let x = l.x - 30. * (1. - fade);
-        let y = l.h - 285.;
-        self.put(
-            ["ice", "cache", "god", "ice"][n - 1],
-            x,
-            y,
-            0.94,
-            Color::WHITE.with_alpha(fade),
-        );
-        if n == 4 {
+        if cut > 0.002 {
             self.stretch(
                 "pixel",
                 0.,
                 0.,
-                l.w,
-                l.h,
-                Color::WHITE.with_alpha(((phase - 0.70) * 3.6).clamp(0., 1.)),
+                w,
+                h,
+                if n == 3 {
+                    Color::srgba(1., 0.36, 0.22, cut)
+                } else {
+                    WHITE.with_alpha(cut)
+                },
             );
         }
-        let words = [
-            "ada0", "ada1", "ada2", "ada3", "ada4", "ada5", "ada6", "ada7", "ada8",
-        ][cinema::line(n, time)];
-        self.put(
-            words,
-            l.w * 0.5 - 376.,
-            l.h - 66.,
-            1.,
-            Color::WHITE.with_alpha(slide),
-        );
-        self.put("skip", l.w - 251., l.h - 55., 1., SOFT.with_alpha(slide));
+        self.stretch("pixel", 0., 0., w, bar, Color::BLACK);
+        self.stretch("pixel", 0., h - bar, w, bar, Color::BLACK);
+        let title = match n {
+            1..=3 => 32.65,
+            4 => 12.92,
+            6 => 21.53,
+            _ => f32::INFINITY,
+        };
+        let alpha = ((t - title) * 1.6).clamp(0., 1.) * ((len - t - 0.49) * 1.41).clamp(0., 1.);
+        if alpha > 0. {
+            self.stretch("fade", 0., 0., w, h, Color::WHITE.with_alpha(alpha * 0.54));
+            self.put(
+                &format!("c-title{n}"),
+                l.x - 15. * (1. - alpha),
+                h - 245.,
+                1.,
+                Color::WHITE.with_alpha(alpha),
+            );
+        }
+        if let Some(index) = cinema::caption(n, t) {
+            let key = format!("c-line{index}");
+            let half = self.art.frames[key.as_str()].width() * 0.25;
+            self.put(&key, w * 0.5 - half, h - bar * 0.5 - 21., 1., Color::WHITE);
+        }
+        let held = s.flash.held();
+        if held || t < 4.6 {
+            let a = if held { 1. } else { (4.6 - t).clamp(0., 1.) };
+            let help = if held {
+                "c-wait"
+            } else if n == 5 {
+                "c-answer"
+            } else {
+                "c-help"
+            };
+            self.put(
+                help,
+                w - self.art.frames[help].width() * 0.44 - 44.,
+                bar * 0.5 - 14.,
+                0.88,
+                SOFT.with_alpha(a),
+            );
+        }
+        if n == 5 && t >= story::REPLY_AT {
+            self.sign("c-reply", vec2(w * 0.5, h * 0.73), 1., WHITE);
+            for i in 0..3 {
+                let x = w * 0.5 - 66. + i as f32 * 52.;
+                self.put(
+                    "glyph",
+                    x,
+                    h * 0.79,
+                    0.66,
+                    if i < s.arc.taps {
+                        CYAN
+                    } else {
+                        SOFT.with_alpha(0.6)
+                    },
+                );
+            }
+            self.stretch(
+                "edges",
+                0.,
+                0.,
+                w,
+                h,
+                CYAN.with_alpha((1. - (t - s.arc.last_tap) * 3.75).clamp(0., 1.)),
+            );
+        }
+        if held {
+            self.stretch("pixel", 0., bar, w, h - 2. * bar, INK.with_alpha(0.49));
+            self.put("paused", w * 0.5 - 151., h * 0.5 - 61., 0.89, WHITE);
+            self.meter(
+                w * 0.5 - 191.,
+                h * 0.5 + 62.,
+                382.,
+                3.,
+                (t / len).min(1.),
+                CYAN,
+            );
+        }
+        let closing = if n == 4 || n == 6 {
+            ramp((t - len + 1.08) / 1.08)
+        } else {
+            0.
+        };
+        let opening = if n == 6 { 0. } else { ramp(1. - t / 0.69) };
         self.stretch(
             "pixel",
             0.,
             0.,
-            l.w,
-            l.h,
-            ink.with_alpha((1. - phase * 10.).max(0.)),
+            w,
+            h,
+            Color::BLACK.with_alpha(opening.max(closing)),
         );
     }
     fn sign(&mut self, key: &str, center: Vec2, scale: f32, color: Color) {
@@ -589,33 +662,6 @@ impl Canvas<'_> {
             prompt = Some("refund");
             accent = Color::srgb(0.29, 1., 0.62);
         }
-        if let Some(warning) = g
-            .enemies
-            .iter()
-            .filter(|e| e.windup > 0.0 && sim::sightline(g.circuit.layout(), p, e.pos.xz()))
-            .max_by(|a, b| a.windup.total_cmp(&b.windup))
-        {
-            use sim::Cue;
-            let v = Quat::from_rotation_y(-g.yaw) * (warning.center() - g.pos);
-            let a = v.x.atan2(-v.z);
-            let (sin, cos) = a.sin_cos();
-            let close = a.abs() < 0.81;
-            let point = if close {
-                vec2(l.w * 0.5, l.h * 0.5 - 106.)
-            } else {
-                vec2(l.w * 0.5 + l.w * 0.39 * sin, l.h * 0.5 - l.h * 0.29 * cos)
-            };
-            let key = match warning.cue() {
-                Cue::Skitter => "leap",
-                Cue::Focus => "strafe",
-                Cue::Volley => "fan",
-                Cue::Nova => "hop",
-                _ => "swipe",
-            };
-            let c = if warning.windup < 0.43 { gold } else { WHITE };
-            self.sign(key, point, 0.81, c);
-            self.meter(point.x - 49., point.y + 27., 98., 4., warning.windup, RED);
-        }
         if let Some((at, remain)) = m.blast
             && p.distance(at) < 3.6
         {
@@ -658,6 +704,48 @@ impl Canvas<'_> {
             self.sign(tag, vec2(l.w * 0.5, l.h * 0.713), 0.95, accent);
         }
     }
+    fn attack_cue(&mut self, l: &Layout, g: &Game) {
+        use sim::{Cue, Style};
+        let warning = g
+            .enemies
+            .iter()
+            .filter(|e| e.windup > 0. && sim::sightline(g.circuit.layout(), g.pos.xz(), e.pos.xz()))
+            .max_by(|a, b| a.windup.total_cmp(&b.windup));
+        let (label, amount, angle) = if let Some(e) = g
+            .enemies
+            .iter()
+            .find(|e| e.style == Style::Quake && e.surge > 0.)
+        {
+            ("f-pulse", 1. - e.surge, 0.)
+        } else if let Some(e) = warning {
+            let rel = Quat::from_rotation_y(-g.yaw) * (e.center() - g.pos);
+            let key = match e.style {
+                Style::Rush => "f-rush",
+                Style::Scythe => "f-sweep",
+                Style::Quake => "f-quake",
+                Style::Spiral => "f-spin",
+                Style::Standard => match e.cue() {
+                    Cue::Skitter => "leap",
+                    Cue::Focus => "strafe",
+                    Cue::Volley => "fan",
+                    Cue::Nova => "hop",
+                    _ => "swipe",
+                },
+            };
+            (key, e.windup, rel.x.atan2(-rel.z))
+        } else {
+            return;
+        };
+        let (sin, cos) = angle.sin_cos();
+        let mut point = if angle.abs() < 0.78 {
+            vec2(l.w * 0.5, l.h * 0.5 - 114.)
+        } else {
+            vec2(l.w * 0.5 + l.w * 0.365 * sin, l.h * 0.5 - l.h * 0.26 * cos)
+        };
+        point.x = point.x.clamp(168., l.w - 168.);
+        self.sign(label, point, 0.86, if amount < 0.42 { GOLD } else { WHITE });
+        self.meter(point.x - 59., point.y + 28., 118., 4., amount, RED);
+    }
     fn hud(&mut self, l: &Layout, game: &Game, fx: &Feedback, reading: bool) {
         let (w, h) = (l.w, l.h);
         let (cx, cy) = (w * 0.5, h * 0.5);
@@ -690,22 +778,27 @@ impl Canvas<'_> {
         }
         self.put("radar", 33., 28., 0.87, Color::WHITE);
         self.stretch("pixel", cx - 108., 30., 216., 55., INK.with_alpha(0.68));
-        self.put("wave", cx - 90., 45., 1., CYAN);
-        self.number(game.wave as u32, 2, cx - 18., 38., 0.49, WHITE);
-        self.put("total", cx + 35., 45., 1., SOFT);
-        for i in 0..3 {
-            self.stretch(
-                "pixel",
-                cx - 108. + i as f32 * 73.,
-                85.,
-                70.,
-                3.,
-                if i < game.wave {
-                    CYAN
-                } else {
-                    SOFT.with_alpha(0.43)
-                },
-            );
+        if let Some(i) = game.drill {
+            self.sign(&format!("f-lab{i}"), vec2(cx, 44.), 1.03, CYAN);
+            self.meter(cx - 108., 84., 216., 3., 1., CYAN);
+        } else {
+            self.put("wave", cx - 90., 45., 1., CYAN);
+            self.number(game.wave as u32, 2, cx - 18., 38., 0.49, WHITE);
+            self.put("total", cx + 35., 45., 1., SOFT);
+            for i in 0..3 {
+                self.stretch(
+                    "pixel",
+                    cx - 108. + i as f32 * 73.,
+                    85.,
+                    70.,
+                    3.,
+                    if i < game.wave {
+                        CYAN
+                    } else {
+                        SOFT.with_alpha(0.43)
+                    },
+                );
+            }
         }
         self.stretch("pixel", cx - 76., 88., 152., 32., INK.with_alpha(0.72));
         self.put("hostiles", cx - 62., 94., 0.85, WHITE);
@@ -715,9 +808,10 @@ impl Canvas<'_> {
         self.number(game.score, 6, w - 172., 54., 0.51, WHITE);
         if game.outside() {
             self.field(l, game, reading);
-        } else {
+        } else if game.drill.is_none() {
             self.objectives(l, game, fx, reading);
         }
+        self.attack_cue(l, game);
         for e in &game.enemies {
             let diff = (Quat::from_rotation_y(-game.yaw) * (e.pos - game.pos)).xz();
             let p = (diff * 3.2).clamp_length_max(57.) + vec2(101.7, 96.7);
@@ -887,7 +981,9 @@ pub fn draw(
         Screen::Running if session.scenic && game.outside() => {}
         Screen::Running => {
             c.hud(&l, &game, &feedback, session.arc.nearby(&game).is_some());
-            c.fragments(&l, &session, &game);
+            if game.drill.is_none() {
+                c.fragments(&l, &session, &game);
+            }
             c.neural(&l, &session, &game, &feedback);
         }
         Screen::Chart => c.chart(&l, &session, &game),
@@ -895,9 +991,11 @@ pub fn draw(
         Screen::Echo => c.echo(&l, &session),
         Screen::Memory => c.archive(&l, &session),
         Screen::Flashback => c.flashback(&l, &session),
-        Screen::Reply | Screen::Shore => c.final_call(&l, &session),
+
         Screen::Search => c.fragments(&l, &session, &game),
-        Screen::Film => c.film(&l, session.since, cinema::reel(&game)),
+        Screen::Film | Screen::Reply | Screen::Shore => {
+            c.film(&l, &session, cinema::current(&session, &game).unwrap())
+        }
         _ => c.menu(&l, &session, &game),
     }
     if session.music_notice > 0. && session.screen != Screen::Controls {
@@ -948,6 +1046,7 @@ pub fn draw(
             1 => &atlas.extra,
             2 => &atlas.chart,
             3 => &atlas.field,
+            4 => &atlas.cinema,
             _ => &atlas.image,
         };
         if image.rect != Some(q.src) || image.color != q.color || &image.image != sheet {

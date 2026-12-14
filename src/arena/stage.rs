@@ -300,7 +300,7 @@ pub fn update(
                 }
             }
         }
-        *vis = if show && !session.title() && session.screen != Screen::Film {
+        *vis = if show && g.drill.is_none() && !session.title() && session.screen != Screen::Film {
             Visibility::Inherited
         } else {
             Visibility::Hidden

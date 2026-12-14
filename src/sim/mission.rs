@@ -179,6 +179,7 @@ impl Game {
                     self.heal(18);
                     self.score += 500;
                     if let Some(b) = self.enemies.iter_mut().find(|e| e.kind == Kind::Boss) {
+                        b.interrupt();
                         b.windup = 0.;
                         b.stagger = 1.6;
                     }
@@ -332,6 +333,7 @@ impl Game {
             && ((!self.circuit.open[0] && frac <= 0.65) || (!self.circuit.open[1] && frac <= 0.30))
         {
             if let Some(b) = self.enemies.iter_mut().find(|e| e.kind == Kind::Boss) {
+                b.interrupt();
                 b.windup = 0.;
                 b.recovery = 1.1;
             }

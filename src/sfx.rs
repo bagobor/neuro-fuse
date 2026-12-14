@@ -9,6 +9,15 @@ mod mixer;
 use mixer::Bus;
 
 const NAMES: &[&str] = &[
+    "hunt_rush",
+    "hunt_scythe",
+    "hunt_quake",
+    "hunt_spiral",
+    "hunt_slam",
+    "hunt_crash",
+    "hunt_shear",
+    "hunt_veil",
+    "hunt_block",
     "field_clue",
     "field_open",
     "field_lore",
@@ -261,16 +270,43 @@ impl Ear {
                     };
                     world(bus, g, p, name, level * bed, self.variation() * tone, true);
                 }
-                EventFx::Warning(p, cue) => {
-                    let (name, level) = match cue {
-                        Cue::Slash => ("pack_slash", 0.56),
-                        Cue::Skitter => ("pack_skitter", 0.55),
-                        Cue::Focus => ("pack_focus", 0.56),
-                        Cue::Volley => ("pack_volley", 0.57),
-                        Cue::Nova => ("pack_nova", 0.60),
-                        Cue::Impact => ("fx_plate0", 0.35),
+                EventFx::Gesture(p, gesture) => {
+                    use sim::Gesture;
+                    let (name, gain) = match gesture {
+                        Gesture::Deflect => ("hunt_block", 0.32),
+                        Gesture::Break => ("fx_break1", 0.38),
+                        Gesture::Crash => ("hunt_crash", 0.49),
+                        Gesture::Land => ("hunt_slam", 0.58),
+                        Gesture::Shear => ("hunt_shear", 0.44),
+                        Gesture::Veil => ("hunt_veil", 0.34 * bed),
                     };
-                    let rate = if cue == Cue::Volley
+                    world(bus, g, p, name, gain, self.variation(), false);
+                }
+                EventFx::Warning(p, cue) => {
+                    use sim::Style;
+                    let style = g
+                        .enemies
+                        .iter()
+                        .find(|e| {
+                            e.windup > 0. && e.center().distance_squared(p) < 0.09 && e.cue() == cue
+                        })
+                        .map_or(Style::Standard, |e| e.style);
+                    let (name, level) = match style {
+                        Style::Rush => ("hunt_rush", 0.57),
+                        Style::Scythe => ("hunt_scythe", 0.49),
+                        Style::Quake => ("hunt_quake", 0.60),
+                        Style::Spiral => ("hunt_spiral", 0.53),
+                        Style::Standard => match cue {
+                            Cue::Slash => ("pack_slash", 0.56),
+                            Cue::Skitter => ("pack_skitter", 0.55),
+                            Cue::Focus => ("pack_focus", 0.56),
+                            Cue::Volley => ("pack_volley", 0.57),
+                            Cue::Nova => ("pack_nova", 0.60),
+                            Cue::Impact => ("fx_plate0", 0.35),
+                        },
+                    };
+                    let rate = if style == Style::Standard
+                        && cue == Cue::Volley
                         && g.enemies
                             .iter()
                             .any(|e| e.kind == Kind::Boss && e.phase() == 2)

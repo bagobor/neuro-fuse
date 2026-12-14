@@ -75,28 +75,13 @@ fn kind(i: usize) -> usize {
     }
 }
 
-// Visit the side path immediately after its junction in keyboard order.
-fn cycle(current: usize, forward: bool, landmarks: bool) -> usize {
-    let order = |i: usize| {
-        let pos = if i <= GATE {
-            [0, 1, 2, 5, 6, 7][i % 6]
-        } else {
-            3 + (i % 2)
-        };
-        sector(i) * 8 + pos
-    };
-    let source = order(current);
-    (0..48)
-        .filter(|&i| !landmarks || kind(i) != 4)
-        .min_by_key(|&i| {
-            let target = order(i);
-            let delta = if forward {
-                48 + target - source
-            } else {
-                48 + source - target
-            };
-            (delta + 47) % 48
-        })
+// Follow the first visit to each site, even where a trail doubles back.
+fn cycle(order: &[usize], current: usize, forward: bool, landmarks: bool) -> usize {
+    let start = order.iter().position(|&i| i == current).unwrap();
+    let step = if forward { 1 } else { order.len() - 1 };
+    (1..=order.len())
+        .map(|n| order[(start + n * step) % order.len()])
+        .find(|&i| !landmarks || kind(i) != 4)
         .unwrap()
 }
 
@@ -139,7 +124,7 @@ impl Session {
                 (ArrowUp, false, false),
             ] {
                 if keys.just_pressed(key) {
-                    g.survey.chart = cycle(g.survey.chart, forward, landmark);
+                    g.survey.chart = cycle(&g.region().order, g.survey.chart, forward, landmark);
                     break;
                 }
             }
@@ -153,7 +138,7 @@ impl Canvas<'_> {
         self.put(key, p.x, p.y, scale, color);
     }
 
-    fn chart_details(&mut self, g: &Game, x: f32, y: f32) {
+    fn chart_details(&mut self, g: &Game, x: f32, y: f32, distance: f32) {
         let q = &g.survey;
         let i = q.chart;
         let k = kind(i);
@@ -217,7 +202,7 @@ impl Canvas<'_> {
                 self.put(&label, x + 21., y + 108. + row as f32 * 26., 1., WHITE);
             }
         }
-        let range = g.pos.xz().distance(g.region().nodes[i].p).round() as u32;
+        let range = distance.round() as u32;
         self.put("m-range", x + 21., y + 190., 1., SOFT);
         self.number(range, 4, x + 94., y + 182., 0.46, WHITE);
         self.put("m-m", x + 174., y + 190., 1., SOFT);
@@ -280,7 +265,8 @@ impl Canvas<'_> {
         self.stretch("fade", 0., 0., l.w * 1.19, l.h, WHITE);
         self.put(&format!("m-tag{}", g.wave - 1), x, y + 48., 1., CYAN);
         self.put(&format!("m-ch{}", g.wave - 1), x - 2., y + 76., 1., WHITE);
-        self.chart_details(g, x, y + 161.);
+        let (route, distance) = w.itinerary(g.pos.xz(), q.chart);
+        self.chart_details(g, x, y + 161., distance);
         self.chart_legend(g, x, y + 438.);
         self.stretch(
             "m-paper",
@@ -309,8 +295,6 @@ impl Canvas<'_> {
         self.stretch("pixel", right - 47., y + 54., 1.2, 19., STEEL);
         self.number(48, 2, right - 33., y + 48., 0.4, SOFT);
 
-        let start = w.nearest(g.pos.xz());
-        let route = w.path(start, q.chart);
         let point = |i: usize| map.pixel(w.nodes[i].p);
         let seen = |i: usize| q.visited & (1 << i) != 0;
         for e in &w.edges {
@@ -327,6 +311,11 @@ impl Canvas<'_> {
             } else {
                 self.line(a, b, 2.1, STEEL.with_alpha(0.55));
             }
+        }
+        let first = point(route[0]);
+        let from = map.pixel(g.pos.xz());
+        if from.distance(first) > 5. {
+            self.line(from, first, 3.4, CYAN);
         }
         for i in 0..w.nodes.len() {
             let k = kind(i);
@@ -415,17 +404,20 @@ mod tests {
 
     #[test]
     fn keyboard_cycles_reach_every_landmark_and_site() {
-        for (landmarks, count) in [(true, 18), (false, 48)] {
-            let mut i = GATE;
-            let mut seen = 0_u64;
-            for _ in 0..count {
-                let next = cycle(i, true, landmarks);
-                assert_eq!(cycle(next, false, landmarks), i);
-                seen |= 1 << next;
-                i = next;
+        for chapter in 1..=3 {
+            let order = &crate::atlas::world(chapter).order;
+            for (landmarks, count) in [(true, 18), (false, 48)] {
+                let mut i = GATE;
+                let mut seen = 0_u64;
+                for _ in 0..count {
+                    let next = cycle(order, i, true, landmarks);
+                    assert_eq!(cycle(order, next, false, landmarks), i);
+                    seen |= 1 << next;
+                    i = next;
+                }
+                assert_eq!(i, GATE);
+                assert_eq!(seen.count_ones(), count);
             }
-            assert_eq!(i, GATE);
-            assert_eq!(seen.count_ones(), count);
         }
     }
 

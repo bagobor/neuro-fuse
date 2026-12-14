@@ -553,8 +553,6 @@ pub fn shadows(
     state[12].w = if game.mission.shield { 1. } else { 0. };
     if game.outside() {
         state[0].w = 1.;
-        let n = &game.region().nodes[game.region().nearest(game.pos.xz())];
-        state[1] = vec4(n.p.x, n.p.y, n.r, 0.);
     } else {
         for (i, &(x, z)) in pillars(game.wave).iter().enumerate() {
             state[i] = vec4(x, z, 1., 0.);

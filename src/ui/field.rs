@@ -135,30 +135,6 @@ impl Canvas<'_> {
                 hue,
             );
         }
-        if let Some(warning) = g
-            .enemies
-            .iter()
-            .filter(|e| e.windup > 0. && sim::sightline(g.circuit.layout(), g.pos.xz(), e.pos.xz()))
-            .max_by(|a, b| a.windup.total_cmp(&b.windup))
-        {
-            use sim::Cue;
-            let r = Quat::from_rotation_y(-g.yaw) * (warning.center() - g.pos);
-            let a = r.x.atan2(-r.z);
-            let key = match warning.cue() {
-                Cue::Skitter => "leap",
-                Cue::Focus => "strafe",
-                Cue::Volley => "fan",
-                Cue::Nova => "hop",
-                _ => "swipe",
-            };
-            let p = if a.abs() < 0.74 {
-                vec2(cx, l.h * 0.5 - 111.)
-            } else {
-                vec2(cx + l.w * 0.36 * a.sin(), l.h * 0.5 - l.h * 0.24 * a.cos())
-            };
-            self.sign(key, p, 0.85, WHITE);
-            self.meter(p.x - 51., p.y + 28., 102., 4., warning.windup, RED);
-        }
         if !reading && let Some(key) = prompt {
             self.sign(key, vec2(cx, l.h * 0.707), 0.93, accent);
         }

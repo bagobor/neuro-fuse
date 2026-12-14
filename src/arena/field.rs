@@ -41,6 +41,14 @@ fn range(limit: f32) -> VisibilityRange {
     }
 }
 
+// Project both ends of the facade onto each nearby bridge normal.
+fn front_clear(dir: Vec2, spokes: &[(Vec2, f32)], radius: f32, half: f32) -> bool {
+    spokes.iter().all(|&(path, width)| {
+        let dot = dir.dot(path);
+        dot <= 0. || radius * dir.perp_dot(path).abs() - half * dot > width + 1.5
+    })
+}
+
 struct Kit {
     road: Handle<Mesh>,
     plaza: Handle<Mesh>,
@@ -185,6 +193,45 @@ impl Kit {
             };
             spokes.push(((map.nodes[dest].p - n.p).normalize(), e.w));
         }
+        // Frame the approach on one bank. Only the market blocks and ruins can wrap a corner.
+        let mut fronts = Vec::new();
+        if (2..GATE).contains(&i) {
+            let entry = (map.nodes[map.inbound(i)].p - n.p).normalize();
+            let primary = if i.is_multiple_of(2) {
+                entry.perp()
+            } else {
+                -entry.perp()
+            };
+            let mut candidates = [
+                primary,
+                -entry,
+                -primary,
+                (primary - entry).normalize(),
+                (-primary - entry).normalize(),
+            ];
+            if i.is_multiple_of(3) {
+                candidates.swap(0, 1);
+            }
+            let half = (0.59 * r).min(17.);
+            for dir in candidates {
+                if fronts.iter().any(|v: &Vec2| v.dot(dir) > 0.1)
+                    || !front_clear(dir, &spokes, r, half)
+                {
+                    continue;
+                }
+                city.place(p + at(dir * (r + 0.8), 0.), dir.x.atan2(dir.y));
+                super::pavilions::frontage(city, chapter, i + fronts.len(), half);
+                fronts.push(dir);
+                if chapter == 2 || i % 4 == 1 || fronts.len() == 2 {
+                    break;
+                }
+            }
+            for &(dir, w) in &spokes {
+                city.place(p, dir.x.atan2(dir.y));
+                super::pavilions::threshold(city, chapter, w, (r * r - w * w).sqrt());
+            }
+            city.place(p, 0.);
+        }
         // Keep a clear cut at each opening and an uninterrupted fighting floor.
         for k in 0..48 {
             let a = k as f32 * TAU / 48.;
@@ -226,7 +273,7 @@ impl Kit {
                         );
                     }
                 }
-                if k % 8 == 0 && i != 0 {
+                if k % 8 == 0 && i != 0 && fronts.iter().all(|dir| dir.dot(v) < 0.78) {
                     let size = rng.range(0.82, 1.44);
                     let base = point(r + 1.54, -0.18);
                     city.add(
@@ -236,40 +283,6 @@ impl Kit {
                         Cylinder::new(3.35, 2.).mesh().resolution(16).build(),
                     );
                     self.plant(c, p + base, size, a, true);
-                }
-                if k % 6 == 1 && i > 1 {
-                    let depth = if i % 4 == 1 {
-                        rng.range(10., 19.)
-                    } else {
-                        rng.range(3., 8.)
-                    };
-                    let t = point(r + 1.72, 0.);
-                    city.add(
-                        Carbon,
-                        t + Vec3::Y * (depth * 0.5 - 2.),
-                        rot,
-                        Cuboid::new(1.7, depth + 4., 2.18).into(),
-                    );
-                    city.add(
-                        Violet,
-                        t + Vec3::Y * depth * 0.47 - rot * Vec3::Z * 1.12,
-                        rot,
-                        Cuboid::new(0.18, depth * 0.87, 0.09).into(),
-                    );
-                    for off in [0., 0.6, 0.89] {
-                        city.add(
-                            if off == 0.6 { Ice } else { Alloy },
-                            t + Vec3::Y * (depth - off),
-                            rot,
-                            Cuboid::new(2., if off == 0.6 { 0.12 } else { 0.38 }, 2.51).into(),
-                        );
-                    }
-                    city.add(
-                        Blue,
-                        t + Vec3::Y * depth * 0.84 + rot * Vec3::Z * 1.1,
-                        rot,
-                        Cuboid::new(0.85, depth * 0.21, 0.09).into(),
-                    );
                 }
             }
             if k % 2 == 0 {
@@ -412,11 +425,11 @@ impl Kit {
             ));
         }
         if let Some(k) = LORE.iter().position(|&id| id == i) {
-            let entry = (map.nodes[i - 1].p - n.p).normalize();
+            let entry = (map.nodes[map.inbound(i)].p - n.p).normalize();
             city.place(p, entry.x.atan2(entry.y));
             super::exhibits::exhibit(city, chapter, k, r);
         } else if matches!(i, 2 | 8 | 14 | 20 | 26 | 32) {
-            let entry = (map.nodes[i - 1].p - n.p).normalize();
+            let entry = (map.nodes[map.inbound(i)].p - n.p).normalize();
             city.place(p, entry.x.atan2(entry.y));
             super::landmarks::district(city, chapter, i / 6, r);
         }
@@ -425,7 +438,7 @@ impl Kit {
         }
         if i > GATE && i.is_multiple_of(2) {
             // A break in each arc frames the supply cell from the arriving bridge.
-            let inbound = map.nodes[2 + 3 * (i - 36)].p - n.p;
+            let inbound = map.nodes[map.inbound(i)].p - n.p;
             city.place(p, inbound.x.atan2(inbound.y));
             for q in 0..20 {
                 let a = TAU * q as f32 / 20.;
@@ -503,7 +516,12 @@ impl Kit {
         }
     }
 
-    fn bridge(&self, c: &mut Commands, i: usize, e: &atlas::Edge, city: &mut City) {
+    fn bridge(&self, c: &mut Commands, e: &atlas::Edge, city: &mut City) {
+        let i = if e.a.abs_diff(e.b) == 1 {
+            e.a.min(e.b)
+        } else {
+            1 + e.a.min(e.b) * 19 + e.a.max(e.b)
+        };
         let map = atlas::world(self.level);
         let (a, b) = (map.nodes[e.a], map.nodes[e.b]);
         let delta = b.p - a.p;
@@ -596,7 +614,7 @@ impl Kit {
                     );
                 }
             }
-            if i % 3 == 1 {
+            if i % 3 == 1 && self.level == 1 {
                 let length = (len / 17.).ceil() as usize;
                 for j in 0..=length {
                     let z = len * (j as f32 / length as f32 - 0.5);
@@ -637,8 +655,10 @@ impl Kit {
                 );
             }
         }
-        if i > 0 && i.is_multiple_of(3) {
+        if i > 0 && i.is_multiple_of(3) && len > 11. {
             super::pavilions::gallery(city, self.level, i, w, len);
+        } else if i > 0 {
+            super::pavilions::causeway(city, self.level, i, w, len);
         }
     }
 }
@@ -671,14 +691,14 @@ pub(super) fn build(
         kit.island(c, i, &mut city, &mut rng);
         city.finish(c, meshes, mats, level);
     }
-    for (i, e) in world.edges.iter().enumerate() {
+    for e in &world.edges {
         let mut city = City::new();
-        kit.bridge(c, i, e, &mut city);
+        kit.bridge(c, e, &mut city);
         city.finish(c, meshes, mats, level);
     }
     for (id, i) in [1, 11, 23, 35].into_iter().enumerate() {
         let n = world.nodes[i];
-        let delta = (n.p - world.nodes[i - 1].p).normalize();
+        let delta = (n.p - world.nodes[world.inbound(i)].p).normalize();
         let shift = if id == 0 {
             [-10., -8., 26.][level - 1]
         } else {
@@ -770,7 +790,12 @@ pub fn animate(
     let active = g.outside()
         && matches!(
             s.screen,
-            Screen::Running | Screen::Pause | Screen::Chart | Screen::Over | Screen::Controls
+            Screen::Running
+                | Screen::Pause
+                | Screen::Chart
+                | Screen::Over
+                | Screen::Controls
+                | Screen::Film
         );
     let fog = if active {
         [

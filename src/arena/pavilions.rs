@@ -697,3 +697,289 @@ impl Hall<'_> {
 fn accent(i: usize) -> Surface {
     if i.is_multiple_of(3) { Window } else { Alloy }
 }
+
+// Local +Z points out of the district. The facade stays on the far side of the rail.
+pub(super) fn frontage(c: &mut City, chapter: usize, site: usize, half: f32) {
+    let mut rng = Seed(0x3eda_9bc2 ^ (site as u32).wrapping_mul(0xd48a_1941));
+    let bays = (half / 3.1).round() as usize;
+    let pitch = half * 2. / bays as f32;
+    let edge = |j: usize| -half + pitch * j as f32;
+    match chapter {
+        1 => {
+            // Street addresses stagger in height and setback around the block.
+            let lamps = [Pink, Blue, Ice, Violet, Ember];
+            for j in 0..bays {
+                let x = edge(j) + pitch * 0.5;
+                let z = rng.range(0.88, 2.33);
+                let levels = (rng.unit() * 5.) as usize + 2;
+                let height = 5.5 + levels as f32 * 3.28;
+                let lamp = lamps[(j + site) % lamps.len()];
+                c.slab(
+                    Carbon,
+                    vec3(x, height * 0.5 - 3., z + 1.73),
+                    vec3(pitch - 0.13, height + 6., 3.46),
+                );
+                for floor in 0..levels {
+                    let y = 5.72 + floor as f32 * 3.28;
+                    c.slab(
+                        Alloy,
+                        vec3(x, y - 1.08, z - 0.11),
+                        vec3(pitch - 0.03, 0.35, 0.81),
+                    );
+                    for side in [-1., 1.] {
+                        let panel = vec3(x + pitch * side * 0.229, y + 0.27, z - 0.05);
+                        c.slab(
+                            if rng.unit() > 0.54 { Window } else { Alloy },
+                            panel,
+                            vec3(pitch * 0.38, 1.75, 0.15),
+                        );
+                    }
+                }
+                c.slab(
+                    lamp,
+                    vec3(x, height - 0.22, z - 0.04),
+                    vec3(pitch - 0.14, 0.15, 0.16),
+                );
+                c.slab(Alloy, vec3(x, 2., z - 0.12), vec3(pitch - 0.7, 3.82, 0.3));
+                c.slab(
+                    Carbon,
+                    vec3(x, 3.88, z - 0.42),
+                    vec3(pitch - 0.17, 0.34, 1.36),
+                );
+                c.slab(
+                    lamp,
+                    vec3(x, 3.87, z - 1.12),
+                    vec3(pitch - 0.18, 0.137, 0.12),
+                );
+                if (site + j).is_multiple_of(2) {
+                    let sign = vec3(x - pitch * 0.32, 7.34, z - 0.65);
+                    c.slab(Carbon, sign, vec3(1.53, 5.81, 1.1));
+                    for k in 0..5 {
+                        let mark = sign + vec3(0., k as f32 * 1.04 - 2.08, -0.59);
+                        c.add(
+                            lamp,
+                            mark,
+                            Quat::from_rotation_z((k as f32 + 0.6) * 1.17),
+                            Cuboid::new(0.68, 0.31, 0.1).into(),
+                        );
+                    }
+                }
+            }
+        }
+        2 => {
+            // Spillways descend past the deck into the lower reservoir.
+            let h = rng.range(6.2, 12.8);
+            c.slab(Carbon, vec3(0., h - 0.82, 2.55), vec3(half * 2., 1.61, 4.1));
+            for j in 0..=bays {
+                let x = edge(j).clamp(0.84 - half, half - 0.84);
+                c.slab(Alloy, vec3(x, h * 0.5 - 8., 2.2), vec3(1.61, h + 19., 3.9));
+                c.slab(Ember, vec3(x, h - 1.7, 0.19), vec3(1.37, 0.26, 0.19));
+                if j == bays {
+                    break;
+                }
+                let mid = edge(j) + pitch * 0.5;
+                let fall = rng.range(0.56, 1.0) * (h - 1.66);
+                c.slab(
+                    Carbon,
+                    vec3(mid, fall + (h - fall - 1.5) * 0.5, 1.93),
+                    vec3(pitch, h - fall - 1.5, 1.32),
+                );
+                c.slab(Blue, vec3(mid, fall, 1.71), vec3(pitch - 1.79, 0.24, 1.44));
+                for k in -3..=3 {
+                    let x = mid + k as f32 * (pitch - 2.36) / 7.;
+                    let length = fall + rng.range(9., 20.);
+                    c.slab(
+                        if k == 1 { Blue } else { Window },
+                        vec3(x, fall - length * 0.5, 1.11 + rng.unit() * 0.3),
+                        vec3(rng.range(0.14, 0.42), length, 0.14),
+                    );
+                }
+            }
+        }
+        _ => {
+            // One broken bay opens the nave to the sky.
+            let breach = site % bays;
+            let h = rng.range(12.5, 20.4);
+            for j in 0..=bays {
+                let x = edge(j).clamp(0.76 - half, half - 0.76);
+                let height = if j == breach {
+                    rng.range(2.3, 5.8)
+                } else {
+                    h + rng.range(0.1, 3.)
+                };
+                c.slab(
+                    Carbon,
+                    vec3(x, height * 0.5 - 3., 1.48),
+                    vec3(1.48, height + 6., 2.89),
+                );
+                c.slab(
+                    Violet,
+                    vec3(x, height * 0.48, 0.),
+                    vec3(0.15, height * 0.91, 0.12),
+                );
+                c.add(
+                    Alloy,
+                    vec3(x, height + 1.9, 1.48),
+                    Quat::IDENTITY,
+                    Cone::new(0.86, 3.8).mesh().resolution(4).build(),
+                );
+                if j == bays || j == breach || j + 1 == breach {
+                    continue;
+                }
+                let top = vec3(edge(j) + pitch * 0.5, h, 1.29);
+                for dx in [-1., 1.] {
+                    let base_x = (top.x + dx * pitch * 0.5).clamp(0.76 - half, half - 0.76);
+                    let start = vec3(base_x, h * 0.54, 1.29);
+                    let elbow = vec3(top.x + dx * pitch * 0.38, h * 0.83, 1.29);
+                    c.beam(Alloy, start, elbow, 0.53);
+                    c.beam(Alloy, elbow, top, 0.64);
+                    c.beam(Ember, start, top, 0.13);
+                }
+                rose(c, top - vec3(0., h * 0.27, 0.), pitch * 0.24, Red);
+            }
+        }
+    }
+}
+
+// Break up the floor at the actual exits so the markings follow a fork in either direction.
+pub(super) fn threshold(c: &mut City, chapter: usize, w: f32, edge: f32) {
+    match chapter {
+        1 => {
+            for k in -4..=4 {
+                c.slab(
+                    Ceramic,
+                    vec3(w * 0.19 * k as f32, 0.007, edge - 3.6),
+                    vec3(w * 0.097, 0.012, 3.26),
+                );
+            }
+            c.slab(
+                Window,
+                vec3(0., 0.012, edge - 6.1),
+                vec3(w * 1.91, 0.014, 0.084),
+            );
+        }
+        2 => {
+            for side in [-1., 1.] {
+                let x = side * (w - 1.09);
+                c.slab(Carbon, vec3(x, 0.007, edge - 3.64), vec3(1.36, 0.012, 7.28));
+                for k in 0usize..8 {
+                    c.slab(
+                        if k.is_multiple_of(3) { Blue } else { Window },
+                        vec3(x, 0.018, edge - 0.56 - k as f32 * 0.91),
+                        vec3(1.1, 0.01, 0.18),
+                    );
+                }
+            }
+        }
+        _ => {
+            for k in 0..3 {
+                let p = vec3(0., 0.009, edge - 2. - k as f32 * 1.94);
+                c.add(
+                    if k == 1 { Ember } else { Alloy },
+                    p,
+                    Quat::from_rotation_y(PI * 0.25),
+                    Cuboid::new(1.21, 0.014, 1.21).into(),
+                );
+            }
+        }
+    }
+}
+
+pub(super) fn causeway(c: &mut City, chapter: usize, site: usize, w: f32, len: f32) {
+    let side = if site.is_multiple_of(2) { 1. } else { -1. };
+    let bays = (len / 13.).ceil() as usize;
+    let x = side * (w + 1.6);
+    match chapter {
+        1 if site % 3 == 2 => {
+            // The commuter rail hugs one bank, with gaps between the carriages.
+            c.slab(Alloy, vec3(x, 7.93, 0.), vec3(2.37, 0.47, len));
+            c.slab(Blue, vec3(x, 7.65, 0.), vec3(2.16, 0.12, len));
+            for j in 0..bays {
+                let pitch = len / bays as f32;
+                let z = (j as f32 + 0.5) * pitch - len * 0.5;
+                c.slab(Carbon, vec3(x, 3.5, z), vec3(1.37, 8.68, 1.08));
+                if (j + site).is_multiple_of(4) {
+                    continue;
+                }
+                c.slab(Carbon, vec3(x, 10.02, z), vec3(2.79, 3.4, pitch * 0.95));
+                c.slab(Pink, vec3(x, 8.92, z), vec3(2.86, 0.16, pitch * 0.95));
+                for k in -2..=2 {
+                    c.slab(
+                        Window,
+                        vec3(x - side * 1.4, 10.4, z + pitch * 0.18 * k as f32),
+                        vec3(0.11, 1.34, pitch * 0.15),
+                    );
+                }
+            }
+        }
+        2 => {
+            let trough = if site % 3 == 1 { 2.8 } else { -1.3 };
+            c.slab(Alloy, vec3(x, trough - 0.46, 0.), vec3(2.36, 0.85, len));
+            c.slab(Window, vec3(x, trough, 0.), vec3(2.21, 0.13, len));
+            for j in 0..bays {
+                let z = ((j as f32 + 0.5) / bays as f32 - 0.5) * len;
+                c.slab(Carbon, vec3(x, -4., z), vec3(2.72, 9. + 2. * trough, 0.72));
+                c.slab(Ice, vec3(x, trough + 0.56, z), vec3(2.84, 0.09, 0.61));
+                c.beam(Alloy, vec3(-x, -2.2, z), vec3(-x * 1.52, 7.6, z), 0.64);
+            }
+        }
+        3 => {
+            for j in 0..bays {
+                let z = ((j as f32 + 0.5) / bays as f32 - 0.5) * len;
+                let h = 10.5 + 1.7 * ((site + j) % 3) as f32;
+                let foot = vec3(x, -2., z);
+                let crown = vec3(x, h, z);
+                let tip = vec3(-0.13 * x, h + 2.4, z);
+                c.beam(Carbon, foot, crown, 1.75);
+                c.beam(Alloy, crown, tip, 0.97);
+                c.beam(Ember, crown - Vec3::Y * 0.59, tip - Vec3::Y * 0.59, 0.12);
+                c.beam(Alloy, crown - Vec3::Y * 3.7, tip, 0.47);
+                c.beam(Carbon, tip, tip - Vec3::Y * 2.2, 0.09);
+                c.add(
+                    Red,
+                    tip - Vec3::Y * 2.6,
+                    Quat::from_rotation_z(0.61),
+                    Cuboid::new(0.62, 0.62, 0.62).into(),
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vertices(city: &City) -> impl Iterator<Item = &[f32; 3]> {
+        city.batches.iter().flatten().flat_map(|mesh| {
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap()
+        })
+    }
+
+    #[test]
+    fn facades_and_open_spans_keep_the_walkable_width_clear() {
+        for chapter in 1..=3 {
+            for i in 2..35 {
+                let mut wall = City::new();
+                let half = (crate::atlas::world(chapter).nodes[i].r * 0.59).min(17.);
+                frontage(&mut wall, chapter, i, half);
+                assert!(
+                    vertices(&wall).all(|&[x, _, z]| x.abs() <= half + 0.15 && z >= -0.8),
+                    "chapter {chapter}, facade {i}"
+                );
+            }
+            for i in [1, 2, 4, 5] {
+                let mut span = City::new();
+                causeway(&mut span, chapter, i, 7., 40.);
+                assert!(
+                    vertices(&span).all(|&[x, y, _]| y >= 6. || x.abs() >= 7.),
+                    "chapter {chapter}, open span {i}"
+                );
+            }
+        }
+    }
+}

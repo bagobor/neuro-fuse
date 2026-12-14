@@ -20,8 +20,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>game.neurofuse.prototype</string>
     <key>CFBundleName</key><string>Neuro Fuse</string>
     <key>CFBundleDisplayName</key><string>Neuro Fuse</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>CFBundleIconFile</key><string>Neuro.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.action-games</string>

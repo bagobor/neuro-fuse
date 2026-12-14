@@ -46,6 +46,7 @@ struct Session {
     pointer: Option<Vec2>,
     muted: bool,
     scenic: bool,
+    slow: bool,
     music_level: u8,
     music_notice: f32,
     sensitivity: f32,
@@ -62,6 +63,9 @@ struct Session {
 }
 impl Session {
     fn show(&mut self, screen: Screen) {
+        if matches!(self.screen, Screen::Film | Screen::Reply | Screen::Shore) {
+            self.flash = default();
+        }
         self.screen = screen;
         self.since = 0.;
         self.selection = 0;
@@ -132,6 +136,13 @@ impl Session {
             _ => {}
         }
     }
+    fn start_lab(&mut self, g: &mut Game, i: usize) {
+        self.generation += 1;
+        self.clear_time = 0.;
+        self.scenic = false;
+        *g = Game::lab(i);
+        self.show(Screen::Running);
+    }
     fn title(&self) -> bool {
         self.screen == Screen::Title
             || (self.screen == Screen::Controls && self.back == Screen::Title)
@@ -155,6 +166,14 @@ fn main() {
         )
         .join("assets")
     });
+    let plugins = DefaultPlugins.build();
+    // A hidden Cocoa window must be released on the main thread when capture finishes.
+    #[cfg(target_os = "macos")]
+    let plugins = if capture {
+        plugins.disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
+    } else {
+        plugins
+    };
     app.insert_resource(Session {
         sensitivity: 1.,
         arc: story::Archive::load(capture),
@@ -172,7 +191,7 @@ fn main() {
     })
     .insert_resource(ClearColor(Color::srgb(0.009, 0.01, 0.02)))
     .add_plugins(
-        DefaultPlugins
+        plugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: "NEURO FUSE".into(),
@@ -189,6 +208,7 @@ fn main() {
     )
     .add_plugins((
         music::ScorePlugin,
+        cinema::CinemaPlugin,
         sfx::SoundPlugin,
         journey::JourneyPlugin,
         MaterialPlugin::<arena::Network>::default(),
@@ -202,7 +222,6 @@ fn main() {
         (
             view::setup,
             ui::setup,
-            cinema::load,
             view::tells::setup,
             view::lighting::setup,
             story::scene::setup,
@@ -244,7 +263,9 @@ fn main() {
     .add_systems(Update, arena::rain);
     if capture {
         app.add_systems(PostStartup, capture_target);
-        if std::env::args().any(|arg| arg == "--worlds") {
+        if std::env::args().any(|arg| arg == "--cinema" || arg.starts_with("--reel=")) {
+            app.add_systems(PreUpdate, cinema::inspect);
+        } else if std::env::args().any(|arg| arg == "--worlds") {
             app.add_systems(PreUpdate, journey::inspect);
         } else if std::env::args().any(|arg| arg == "--reels" || arg.starts_with("--film=")) {
             app.add_systems(PreUpdate, story::film::inspect);
@@ -272,16 +293,20 @@ fn controls(
     use KeyCode::*;
     let (mut window, mut cursor) = window.into_inner();
     let dt = clock.delta_secs().min(0.1);
-    session.since += if session.screen == Screen::Flashback {
-        0.
-    } else if matches!(
-        session.screen,
-        Screen::Film | Screen::Memory | Screen::Reply | Screen::Shore
-    ) {
-        clock.delta_secs()
-    } else {
-        dt
-    };
+    let cinematic = cinema::current(&session, &game).is_some();
+    if cinematic && !session.capture {
+        session.flash.unfocused = !window.focused;
+        if keys.just_pressed(KeyP) {
+            session.flash.paused = !session.flash.paused;
+        }
+    }
+    if session.screen != Screen::Flashback && (!cinematic || !session.flash.held()) {
+        session.since += if cinematic || session.screen == Screen::Memory {
+            clock.delta_secs()
+        } else {
+            dt
+        };
+    }
     if session.capture {
         return;
     }
@@ -333,7 +358,24 @@ fn controls(
     } else {
         None
     };
-    if screen == Screen::Chart {
+    if cinematic && session.flash.held() && !escape {
+        return;
+    }
+    if screen == Screen::Title && keys.just_pressed(F6) {
+        session.slow = false;
+        session.start_lab(&mut game, 0);
+    } else if let Some(i) = game.drill
+        && (escape || !window.focused || keys.just_pressed(F6))
+    {
+        if escape || !window.focused {
+            *game = Game::new();
+            session.slow = false;
+            session.generation += 1;
+            session.show(Screen::Title);
+        } else {
+            session.start_lab(&mut game, (i + 1) % 5);
+        }
+    } else if screen == Screen::Chart {
         if !window.focused {
             session.show(Screen::Pause);
         } else if escape || keys.just_pressed(KeyT) {
@@ -356,7 +398,8 @@ fn controls(
                 Screen::Pause
             });
         }
-    } else if keys.just_pressed(KeyV)
+    } else if game.drill.is_none()
+        && keys.just_pressed(KeyV)
         && matches!(
             screen,
             Screen::Title | Screen::Pause | Screen::Over | Screen::Running | Screen::Search
@@ -387,7 +430,8 @@ fn controls(
         }
     } else if screen == Screen::Memory {
         session.archive_keys(&mut game, &keys, &window, left, dt);
-    } else if keys.just_pressed(Tab)
+    } else if game.drill.is_none()
+        && keys.just_pressed(Tab)
         && matches!(
             screen,
             Screen::Title | Screen::Pause | Screen::Over | Screen::Running | Screen::Search
@@ -422,13 +466,16 @@ fn controls(
             session.show(Screen::Over);
         }
     } else if screen == Screen::Film {
+        if game.status == Status::Playing && !game.outside() && session.since >= 28. {
+            game.depart(None);
+        }
         if session.since >= cinema::duration(cinema::reel(&game))
             || escape
             || keys.just_pressed(Space)
             || keys.just_pressed(Enter)
             || left
         {
-            if game.status == Status::Playing {
+            if game.status == Status::Playing && !game.outside() {
                 game.depart(None);
             }
             session.show(if game.status == Status::Won {
@@ -444,6 +491,14 @@ fn controls(
             session.show(Screen::Pause);
         } else {
             let axis = |a, b| keys.pressed(a) as i8 as f32 - keys.pressed(b) as i8 as f32;
+            if game.drill.is_some() && keys.just_pressed(F7) {
+                session.slow = !session.slow;
+            }
+            let sim_dt = if session.slow && game.drill.is_some() {
+                dt * 0.32
+            } else {
+                dt
+            };
             game.step(
                 InputFrame {
                     select: if keys.just_pressed(Digit1) {
@@ -470,13 +525,22 @@ fn controls(
                         || keys.pressed(KeyE)
                         || keys.pressed(KeyK),
                 },
-                dt,
+                sim_dt,
             );
-            session.bank(&mut game);
-            if game.survey.exit {
-                session.core(&mut game);
+            if let Some(i) = game.drill {
+                if game.status == Status::Lost || game.enemies.is_empty() {
+                    session.clear_time += dt;
+                    if session.clear_time > 1.45 {
+                        session.start_lab(&mut game, i);
+                    }
+                }
+            } else {
+                session.bank(&mut game);
+                if game.survey.exit {
+                    session.core(&mut game);
+                }
+                session.result(&mut game, dt);
             }
-            session.result(&mut game, dt);
         }
     } else {
         let count = ui::button_count(screen);
@@ -957,18 +1021,18 @@ fn showcase(
             session.since = 1.2;
         }
         1177 => {
-            session.since = 8.25;
+            session.since = story::REPLY_AT + 0.2;
             session.reply();
         }
         1195 => {
-            session.since = 9.;
+            session.since = story::REPLY_AT + 0.86;
             session.reply();
-            session.since = 9.45;
+            session.since = story::REPLY_AT + 1.3;
             session.reply();
-            session.since = 2.5;
+            session.since = 12.45;
         }
         1216 => {
-            session.since = 8.52;
+            session.since = 23.2;
         }
         1238 => {
             session.show(Screen::Over);
@@ -1177,8 +1241,40 @@ mod campaign_tests {
             app.update();
             assert_eq!(app.world().resource::<Session>().screen, expected);
         };
+        let profile = app.world().resource::<Session>().vault.data;
+        press(&mut app, KeyCode::F6, Screen::Running);
+        assert_eq!(app.world().resource::<Game>().drill, Some(0));
+        assert!(!app.world().get::<CursorOptions>(window).unwrap().visible);
+        press(&mut app, KeyCode::F7, Screen::Running);
+        assert!(app.world().resource::<Session>().slow);
+        press(&mut app, KeyCode::KeyV, Screen::Running);
+        press(&mut app, KeyCode::Tab, Screen::Running);
+        for i in 1..=5 {
+            press(&mut app, KeyCode::F6, Screen::Running);
+            assert_eq!(app.world().resource::<Game>().drill, Some(i % 5));
+        }
+        app.world_mut().resource_mut::<Game>().enemies.clear();
+        for _ in 0..100 {
+            press(&mut app, KeyCode::KeyW, Screen::Running);
+        }
+        assert!(!app.world().resource::<Game>().enemies.is_empty());
+        press(&mut app, KeyCode::Escape, Screen::Title);
+        assert!(app.world().resource::<Game>().drill.is_none());
+        assert_eq!(profile, app.world().resource::<Session>().vault.data);
+        assert!(!app.world().resource::<Session>().slow);
         press(&mut app, KeyCode::Enter, Screen::Film);
         assert!(!app.world().get::<CursorOptions>(window).unwrap().visible);
+        press(&mut app, KeyCode::KeyP, Screen::Film);
+        let frozen = app.world().resource::<Session>().since;
+        press(&mut app, KeyCode::Space, Screen::Film);
+        assert_eq!(app.world().resource::<Session>().since, frozen);
+        press(&mut app, KeyCode::KeyP, Screen::Film);
+        assert!(app.world().resource::<Session>().since > frozen);
+        app.world_mut().get_mut::<Window>(window).unwrap().focused = false;
+        let frozen = app.world().resource::<Session>().since;
+        press(&mut app, KeyCode::Enter, Screen::Film);
+        assert_eq!(app.world().resource::<Session>().since, frozen);
+        app.world_mut().get_mut::<Window>(window).unwrap().focused = true;
         press(&mut app, KeyCode::Space, Screen::Running);
         press(&mut app, KeyCode::KeyW, Screen::Running);
         assert!(app.world().resource::<Game>().pos.z < 12.);

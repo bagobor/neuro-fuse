@@ -1,5 +1,5 @@
 use super::*;
-use crate::story::{DURATION, RELICS, REPLY_AT};
+use crate::story::{DURATION, RELICS};
 const LILAC: Color = Color::srgb(0.78, 0.64, 1.);
 const DIM: Color = Color::srgb(0.42, 0.44, 0.62);
 
@@ -291,49 +291,6 @@ impl Canvas<'_> {
                 (l.h * 0.5 - (v.y + 1.12) * l.h * 0.714 / (-v.z).max(0.02)).clamp(150., l.h * 0.76)
             };
             self.put("glyph", x - 11., y - 13., 0.53, LILAC);
-        }
-    }
-    pub(super) fn final_call(&mut self, l: &Layout, s: &Session) {
-        let (w, h) = (l.w, l.h);
-        let t = s.since;
-        let shore = s.screen == Screen::Shore;
-        self.stretch("pixel", 0., 0., w, h * 0.095, Color::BLACK);
-        self.stretch("pixel", 0., h * 0.905, w, h * 0.095, Color::BLACK);
-        if let Some(line) = story::scene::dialogue(s) {
-            let key = format!("line{line}");
-            let width = self.art.frames[key.as_str()].width() * 0.5;
-            self.put(&key, (w - width) * 0.5, h * 0.953 - 22., 1., Color::WHITE);
-        }
-        if !shore && t >= REPLY_AT {
-            self.sign("taps", vec2(w * 0.5, h * 0.71), 1.1, WHITE);
-            for n in 0..3 {
-                let x = w * 0.5 - 66. + n as f32 * 52.;
-                self.put(
-                    "glyph",
-                    x,
-                    h * 0.77,
-                    0.66,
-                    if n < s.arc.taps { LILAC } else { DIM },
-                );
-            }
-            self.stretch(
-                "edges",
-                0.,
-                0.,
-                w,
-                h,
-                LILAC.with_alpha((1. - (t - s.arc.last_tap) * 4.1).clamp(0., 1.)),
-            );
-        }
-        if shore {
-            self.stretch(
-                "pixel",
-                0.,
-                0.,
-                w,
-                h,
-                Color::WHITE.with_alpha((1. - t * 0.92).max(0.)),
-            );
         }
     }
 }

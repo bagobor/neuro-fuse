@@ -9,8 +9,11 @@ pub mod neural;
 pub mod rig;
 mod squad;
 mod tactics;
+mod technique;
 pub use squad::Call;
 use squad::{Post, Squad};
+use technique::{Cast, Habits, Technique};
+pub use technique::{Gesture, Style};
 pub mod traversal;
 mod widow;
 use neural::{Flavor, Signal};
@@ -44,6 +47,7 @@ pub struct Game {
     pub hp: i32,
     pub received: i32,
     trail: Trail,
+    habits: Habits,
     squad: Squad,
     pub dash: f32,
     pub shatter: f32,
@@ -53,6 +57,7 @@ pub struct Game {
     pub dashing: bool,
     pub time: f32,
     pub wave: usize,
+    pub drill: Option<usize>,
     pub score: u32,
     pub kills: u32,
     pub status: Status,
@@ -151,6 +156,14 @@ pub struct Enemy {
     pub velocity: Vec3,
     pub recoil: Vec3,
     pub impacts: [Vec3; 5],
+    pub style: Style,
+    pub surge: f32,
+    pub lift: f32,
+    pub evade: f32,
+    pub brace: f32,
+    pub awareness: f32,
+    pub calling: f32,
+    technique: Technique,
     motion: rig::Motion,
     spin: Vec3,
     mind: Mind,
@@ -183,6 +196,7 @@ pub enum EventFx {
     Map(Action),
     Field(field::Notice),
     Pack(Vec3, Call),
+    Gesture(Vec3, Gesture),
     Neural(neural::Signal),
     Grapple(Vec3),
     Fall,
@@ -228,6 +242,7 @@ impl Game {
             hp: 100,
             received: 0,
             trail: Trail::default(),
+            habits: Habits::default(),
             squad: Squad::default(),
             dash: 1.,
             shatter: 1.,
@@ -237,6 +252,7 @@ impl Game {
             dashing: false,
             time: 0.,
             wave: n,
+            drill: None,
             score: 0,
             kills: 0,
             status: Status::Playing,
@@ -277,6 +293,7 @@ impl Game {
             .xz()
             .normalize_or_zero();
         if input.dash && self.dash >= 1. {
+            self.habits.dodge(input.movement.x);
             self.dash = 0.;
             self.dash_left = 0.16;
             self.immunity = self.immunity.max(0.26);
@@ -367,6 +384,12 @@ impl Game {
                 self.dash_finish();
             }
             self.collect();
+            self.habits.sample(
+                delta,
+                self.pos.y,
+                self.trail.fire > 0.,
+                self.neural.guarding,
+            );
             self.foes(delta);
             self.advance_bolts(delta);
             if self.hp == 0 {
@@ -376,7 +399,7 @@ impl Game {
             }
             if self.outside() {
                 self.explore_tick(delta, input.interact);
-            } else {
+            } else if self.drill.is_none() {
                 self.advance_mission(delta);
             }
             self.hp = self.hp.min(self.max_hp());
@@ -484,6 +507,14 @@ impl Game {
             velocity: Vec3::ZERO,
             recoil: Vec3::ZERO,
             impacts: [Vec3::ZERO; 5],
+            style: Style::Standard,
+            surge: 0.,
+            lift: 0.,
+            evade: 0.,
+            brace: 0.,
+            awareness: 0.,
+            calling: 0.,
+            technique: Technique::default(),
             motion: rig::Motion::default(),
             spin: Vec3::ZERO,
             post: Post::Solo,
@@ -570,7 +601,26 @@ impl Game {
                     .dot(dir)
                     .clamp(-10., 10.);
                 let exposure = 1. + enemy.windup * 0.16 + speed * 0.011;
-                let amount = (base as f32 * retention * centered * exposure * bonus).round() as i32;
+                let mut amount =
+                    (base as f32 * retention * centered * exposure * bonus).round() as i32;
+                if enemy.defending(dir, zone) && !shatter {
+                    match self.weapon {
+                        Weapon::Pulse => {
+                            enemy.damage(zone, (amount / 4).max(1), end, dir, self.time);
+                            enemy.flash = 0.049;
+                            self.events.push(EventFx::Gesture(end, Gesture::Deflect));
+                            continue;
+                        }
+                        Weapon::Volt => {
+                            enemy.brace = 0.;
+                            enemy.stagger = 0.56;
+                            enemy.recovery = 1.05;
+                            amount += amount / 2;
+                            self.events.push(EventFx::Gesture(end, Gesture::Break));
+                        }
+                        Weapon::Null => {}
+                    }
+                }
                 enemy.damage(zone, amount, end, dir, self.time);
                 impacts[j].get_or_insert((end, zone));
                 if !shatter && self.weapon == Weapon::Volt {
@@ -611,6 +661,7 @@ impl Game {
                     let pull = center.xz() - enemy.pos.xz();
                     let power = if enemy.kind == Kind::Boss { 0.35 } else { 1. };
                     enemy.knockback = pull.clamp_length_max(2.6) * (8. * power);
+                    enemy.interrupt();
                     enemy.windup = 0.;
                     enemy.lunge = Vec2::ZERO;
                     enemy.mind.aim = None;
@@ -764,6 +815,9 @@ impl Game {
             trail: &self.trail,
             report: self.squad.report,
             follow: self.squad.follow,
+            guard: self.neural.guarding,
+            dodge_bias: self.habits.dodge_bias,
+            caution: self.habits.caution,
             weapon: self.weapon,
         };
         for i in 0..self.enemies.len() {
@@ -788,16 +842,29 @@ impl Game {
             let range = if boss { 3.25 } else { 2.05 };
             let visible = e.visible;
             let in_reach = visible && distance < range && self.pos.y < if boss { 4.5 } else { 3. };
-            if e.windup == 0. && e.lunge == Vec2::ZERO {
+            if e.windup == 0. && e.surge == 0. && e.lunge == Vec2::ZERO {
                 e.mind.aim = None;
             }
+            let old_evade = e.evade;
             let facing = e.face(&ctx, visible, dt);
+            e.technique.cooldown = (e.technique.cooldown - dt).max(0.);
+            if e.surge > 0. || (e.windup > 0. && e.style != Style::Standard && e.windup >= 0.42) {
+                e.yaw = e.technique.yaw;
+            }
             e.flash = (e.flash - dt).max(0.);
             e.resist = (e.resist - dt).max(0.);
             e.recovery -= dt * aggression;
             e.spin -= (e.recoil * 230. + e.spin * 22.) * dt;
             e.recoil = (e.recoil + e.spin * dt).clamp_length_max(0.32);
-            if e.stagger > 0. {
+            if e.surge > 0. || (e.windup > 0. && e.style != Style::Standard && e.stagger <= 0.) {
+                let mut cast = Cast {
+                    neural: &mut self.neural,
+                    events: &mut self.events,
+                    bolts: &mut self.bolts,
+                    next_id: &mut self.next_id,
+                };
+                damage = damage.max(e.special(&ctx, &mut cast, dt));
+            } else if e.stagger > 0. {
                 e.stagger = (e.stagger - dt).max(0.);
                 slide(self.circuit.layout(), &mut e.pos, e.knockback * dt, radius);
                 e.knockback *= (-9. * dt).exp();
@@ -895,7 +962,11 @@ impl Game {
                     && distance < 25.
                     && visible
                     && (!in_reach || e.phase() == 2);
-                if e.recovery <= 0. && (in_reach || ranged) && facing > 0.78 && group.committed < 2
+                let ready = e.recovery <= 0. && visible && e.can_reach(&ctx, self.mission.shield);
+                if e.recovery <= 0.
+                    && (in_reach || ranged || ready)
+                    && facing > 0.78
+                    && group.committed < 2
                 {
                     e.ranged = ranged || flying;
                     self.squad.offer(&mut choice, i, e, self.neural.guarding);
@@ -918,14 +989,30 @@ impl Game {
                     );
                 }
             }
-            if !flying && !self.dashing && distance < radius + PLAYER_RADIUS + 0.12 {
+            // Correct the distance after the strike. A player moving into a
+            // wind-up must not put the camera inside the attacker’s chest.
+            let clearance = radius + PLAYER_RADIUS + if boss { 0.54 } else { 0.38 };
+            let gap = self.pos.xz() - e.pos.xz();
+            if !flying
+                && !self.dashing
+                && e.surge <= 0.
+                && e.lunge == Vec2::ZERO
+                && self.pos.y < EYE + 1.12
+                && gap.length_squared() < clearance * clearance
+            {
+                let extent = (clearance - gap.length()).min(dt * 12.);
                 slide(
-                    self.circuit.layout(),
+                    ctx.layout,
                     &mut e.pos,
-                    -forward * dt * 12.,
+                    -gap.normalize_or(forward) * extent,
                     radius,
                 );
             }
+            if e.evade.abs() > 0.48 && old_evade.abs() <= 0.48 {
+                self.events
+                    .push(EventFx::Gesture(e.center(), Gesture::Veil));
+            }
+            damage = damage.max(e.aftershock(&ctx, dt));
             e.velocity = (e.pos - prev) / dt;
             e.advance_pose(e.mind.last, dt);
         }
@@ -1018,7 +1105,7 @@ impl Enemy {
                     Kind::Wraith => 0.,
                     Kind::Ice => 1.34,
                     Kind::Widow => 0.80 + self.bob(0.),
-                    Kind::Boss => 2.35,
+                    Kind::Boss => 2.35 + self.lift,
                 }
     }
 
@@ -1033,10 +1120,14 @@ impl Enemy {
         self.flash = if heavy { 0.14 } else { 0.10 };
         let boss = self.kind == Kind::Boss;
         let blast = heavy && source.distance(self.center()) <= 6.;
-        let precise = matches!(zone, Zone::Head | Zone::Core) && self.resist <= 0.;
+        let disrupt = self.style == Style::Rush
+            && zone == Zone::Legs
+            && (self.windup > 0. || self.surge > 0.);
+        let precise = disrupt || matches!(zone, Zone::Head | Zone::Core) && self.resist <= 0.;
         if !blast && !precise {
             return;
         }
+        self.interrupt();
         self.windup = 0.;
         self.lunge = Vec2::ZERO;
         self.mind.aim = None;

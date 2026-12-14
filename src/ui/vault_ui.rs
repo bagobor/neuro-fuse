@@ -307,10 +307,26 @@ impl Canvas<'_> {
             self.stretch("edges", 0., 0., l.w, y, color.with_alpha(0.26));
             self.stretch("v-visor", 0., 0., l.w, y, color.with_alpha(0.67));
         }
-        self.stretch("pixel", x, 164., 233., 37., INK.with_alpha(0.77));
-        self.put("v-small", x + 9., 172., 0.93, WHITE);
-        self.number(s.vault.data.bits, 4, x + 115., 172., 0.30, CYAN);
-        self.put("v-balance", x + 178., 172., 0.91, SOFT);
+        if g.drill.is_some() {
+            self.stretch("pixel", x, 111., 233., 110., INK.with_alpha(0.80));
+            self.put("f-next", x + 14., 120., 0.94, CYAN);
+            self.put(
+                if s.slow { "f-real" } else { "f-slow" },
+                x + 14.,
+                154.,
+                0.94,
+                if s.slow { GOLD } else { WHITE },
+            );
+            self.put("f-leaveLab", x + 14., 188., 0.94, SOFT);
+            if s.clear_time > 0. {
+                self.sign("f-replay", vec2(l.w * 0.5, l.h * 0.694), 0.91, CYAN);
+            }
+        } else {
+            self.stretch("pixel", x, 164., 233., 37., INK.with_alpha(0.77));
+            self.put("v-small", x + 9., 172., 0.93, WHITE);
+            self.number(s.vault.data.bits, 4, x + 115., 172., 0.30, CYAN);
+            self.put("v-balance", x + 178., 172., 0.91, SOFT);
+        }
         let row = if g.mission.gift == sim::mission::Gift::None {
             231.
         } else {

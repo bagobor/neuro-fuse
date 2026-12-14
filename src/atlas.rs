@@ -3,9 +3,9 @@ use bevy::prelude::*;
 use std::sync::OnceLock;
 
 const COUNT: usize = 48;
-const CORE: usize = 35;
-const JUNCTIONS: [usize; 6] = [2, 8, 14, 20, 26, 32];
-const SEGMENTS: usize = CORE + JUNCTIONS.len() * 2 + 3;
+pub const GATE: usize = 35;
+pub const RELAYS: [usize; 5] = [5, 11, 17, 23, 29];
+const MAX_EDGES: usize = 72;
 const EPS: f32 = 0.0005;
 
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +31,8 @@ pub struct World {
     pub nodes: [Node; COUNT],
     pub edges: Vec<Edge>,
     axes: Vec<Axis>,
+    walk: &'static [usize],
+    pub order: [usize; COUNT],
     distance: [[f32; COUNT]; COUNT],
     next: [[u8; COUNT]; COUNT],
 }
@@ -40,40 +42,89 @@ pub fn world(chapter: usize) -> &'static World {
     MAPS[chapter - 1].get_or_init(|| World::build(chapter))
 }
 
-// Pairs give map coordinates in metres east and north. North is world -Z.
+// Coordinates in metres east and north. A walk visits all the sites, including
+// the side rooms. Crossings join different parts of that walk in both directions.
+struct Plan {
+    sites: [(i16, i16); COUNT],
+    walk: &'static [usize],
+    crossings: &'static [(usize, usize)],
+}
+
+// The market grid links parallel avenues across several blocks.
 #[rustfmt::skip]
-const STREETS: [(i16, i16); COUNT] = [
-    (0, 0), (0, 85), (0, 186), (70, 259), (162, 264), (245, 319),
-    (325, 322), (399, 381), (412, 473), (383, 561), (308, 603), (199, 592),
-    (100, 576), (29, 519), (-60, 523), (-147, 562), (-240, 557), (-293, 632),
-    (-309, 726), (-256, 804), (-170, 817), (-105, 884), (-7, 876), (89, 902),
-    (184, 882), (253, 945), (254, 1045), (177, 1108), (79, 1123), (-18, 1177),
-    (-117, 1170), (-215, 1156), (-319, 1178), (-380, 1252), (-371, 1359), (-300, 1420),
-    (-96, 205), (-167, 132), (508, 496), (478, 591), (-73, 423), (-128, 344),
-    (-212, 906), (-132, 975), (349, 1073), (423, 1019), (-375, 1096), (-478, 1174),
-];
+const STREETS: Plan = Plan {
+    sites: [
+        (0, 0), (0, 85), (0, 186), (0, 301), (106, 301), (209, 301),
+        (209, 186), (209, 85), (314, 85), (421, 85), (527, 85), (527, -23),
+        (639, -23), (737, -23), (737, 85), (737, 186), (737, 301), (639, 301),
+        (527, 301), (421, 301), (314, 301), (314, 412), (314, 528), (209, 528),
+        (209, 644), (314, 644), (421, 644), (527, 644), (639, 644), (737, 644),
+        (838, 644), (950, 644), (950, 528), (950, 412), (1061, 412), (1179, 412),
+        (-97, 186), (-97, 301), (314, 186), (421, 186), (639, 85), (639, 186),
+        (421, 412), (421, 528), (527, 528), (639, 528), (838, 528), (838, 412),
+    ],
+    walk: &[
+        0, 1, 2, 36, 37, 3, 4, 5, 6, 7, 8, 38, 39, 9, 10, 11,
+        12, 13, 14, 40, 41, 15, 16, 17, 18, 19, 20, 21, 42, 43, 22, 23,
+        24, 25, 26, 27, 44, 45, 28, 29, 30, 31, 32, 46, 47, 33, 34, 35,
+    ],
+    crossings: &[
+        (2, 3), (4, 6), (5, 20), (6, 38), (8, 9), (10, 40),
+        (12, 40), (14, 15), (17, 41), (19, 39), (20, 38), (19, 42),
+        (21, 22), (22, 25), (26, 43), (27, 28), (43, 44), (30, 46),
+        (32, 33), (16, 47),
+    ],
+};
+
+// Spillways split around reservoirs and rejoin on the other bank.
 #[rustfmt::skip]
-const RESERVOIR: [(i16, i16); COUNT] = [
-    (0, 0), (0, 85), (-30, 177), (-25, 278), (23, 358), (93, 438),
-    (150, 516), (208, 582), (308, 620), (408, 625), (499, 636), (601, 641),
-    (685, 603), (759, 529), (831, 457), (891, 394), (922, 298), (906, 193),
-    (884, 105), (860, 6), (802, -66), (709, -104), (604, -126), (518, -143),
-    (425, -124), (348, -47), (307, 37), (266, 127), (262, 221), (317, 299),
-    (411, 359), (495, 393), (584, 396), (668, 327), (694, 232), (694, 137),
-    (-129, 182), (-117, 285), (314, 716), (251, 802), (902, 517), (966, 450),
-    (860, -153), (862, -252), (216, 1), (169, 105), (600, 497), (495, 530),
-];
+const RESERVOIR: Plan = Plan {
+    sites: [
+        (0, 0), (0, 85), (22, 179), (-14, 279), (33, 374), (124, 417),
+        (219, 361), (270, 280), (354, 213), (439, 145), (479, 47), (570, 4),
+        (665, 50), (681, 150), (642, 242), (643, 339), (700, 427), (783, 490),
+        (890, 474), (953, 392), (957, 290), (1043, 232), (1093, 140), (1157, 73),
+        (1260, 87), (1326, 180), (1302, 279), (1231, 358), (1235, 457), (1293, 537),
+        (1403, 560), (1497, 507), (1551, 419), (1646, 380), (1739, 393), (1851, 435),
+        (114, 204), (160, 286), (358, 76), (418, -20), (481, 279), (525, 386),
+        (804, 256), (873, 152), (1150, 271), (1125, 391), (1437, 286), (1547, 251),
+    ],
+    walk: &[
+        0, 1, 2, 36, 37, 3, 4, 5, 6, 7, 8, 9, 38, 39, 10, 11,
+        12, 13, 14, 40, 41, 15, 16, 17, 18, 19, 20, 42, 43, 21, 22, 23,
+        24, 25, 26, 44, 45, 27, 28, 29, 30, 31, 32, 46, 47, 33, 34, 35,
+    ],
+    crossings: &[
+        (2, 3), (6, 37), (8, 38), (9, 10), (8, 40), (9, 40),
+        (14, 15), (14, 42), (20, 21), (21, 44), (26, 27), (26, 46),
+        (32, 33),
+    ],
+};
+
+// Side chapels branch off the nave, with a return path through the cloisters.
 #[rustfmt::skip]
-const TRANSEPTS: [(i16, i16); COUNT] = [
-    (0, 0), (0, 85), (-22, 175), (-10, 272), (0, 364), (0, 464),
-    (-79, 519), (-181, 516), (-277, 548), (-377, 545), (-454, 604), (-454, 704),
-    (-381, 771), (-279, 785), (-180, 762), (-81, 767), (0, 818), (81, 767),
-    (180, 762), (279, 785), (381, 771), (454, 818), (454, 916), (377, 979),
-    (277, 976), (181, 1008), (83, 995), (0, 1054), (0, 1156), (-79, 1211),
-    (-107, 1311), (-77, 1407), (0, 1459), (61, 1531), (42, 1621), (0, 1708),
-    (81, 186), (142, 269), (-274, 437), (-381, 435), (-165, 862), (-97, 923),
-    (418, 666), (504, 722), (116, 1104), (201, 1152), (59, 1372), (145, 1435),
-];
+const TRANSEPTS: Plan = Plan {
+    sites: [
+        (0, 0), (0, 85), (0, 172), (-73, 237), (-166, 263), (-240, 208),
+        (0, 319), (0, 420), (76, 476), (166, 466), (239, 519), (333, 553),
+        (326, 652), (232, 676), (136, 637), (50, 572), (-30, 639), (-142, 634),
+        (-171, 723), (-94, 798), (-80, 900), (-163, 954), (-260, 968), (-349, 941),
+        (-70, 1066), (16, 1121), (109, 1072), (184, 1121), (248, 1190), (349, 1169),
+        (168, 1280), (128, 1371), (41, 1405), (-54, 1451), (-148, 1463), (-229, 1551),
+        (-86, 132), (-166, 128), (144, 359), (244, 380), (-44, 497), (-165, 529),
+        (-361, 1037), (-234, 1079), (107, 968), (195, 972), (30, 1243), (-37, 1304),
+    ],
+    walk: &[
+        0, 1, 2, 36, 37, 5, 4, 3, 6, 7, 8, 9, 38, 39, 10, 11,
+        12, 13, 14, 15, 40, 41, 16, 17, 18, 19, 20, 21, 22, 23, 42, 43,
+        24, 25, 26, 44, 45, 27, 28, 29, 28, 30, 46, 47, 32, 31, 32, 33,
+        34, 35,
+    ],
+    crossings: &[
+        (2, 3), (7, 40), (9, 10), (17, 41), (15, 16),
+        (21, 24), (26, 27), (30, 31),
+    ],
+};
 
 // Radius-dependent anchor candidates. A bridge can be left via either end.
 struct Contact {
@@ -84,43 +135,49 @@ struct Contact {
 impl World {
     fn build(chapter: usize) -> Self {
         let plan = [&STREETS, &RESERVOIR, &TRANSEPTS][chapter - 1];
+        let mut order = [0; COUNT];
+        let mut seen = 0u64;
+        let mut edges = Vec::with_capacity(MAX_EDGES);
+        let mut neighbors = [0u64; COUNT];
+        let walk = plan.walk;
+        for &i in walk {
+            if seen & (1 << i) == 0 {
+                order[seen.count_ones() as usize] = i;
+                seen |= 1 << i;
+            }
+        }
+        let spans = walk.windows(2).map(|pair| (pair[0], pair[1]));
+        for (a, b) in spans.chain(plan.crossings.iter().copied()) {
+            if neighbors[a] & (1 << b) != 0 {
+                continue;
+            }
+            neighbors[a] |= 1 << b;
+            neighbors[b] |= 1 << a;
+            let variant = ((a * 17 + b * 11) % 7) as f32;
+            let w = match chapter {
+                1 if (plan.sites[a].0 == plan.sites[b].0) && a < 36 && b < 36 => 10.5,
+                2 if a < 36 && b < 36 => 7.75 + variant * 0.65,
+                3 if a >= 36 || b >= 36 => 4.75,
+                _ => 5.25 + variant * 0.56,
+            };
+            edges.push(Edge { a, b, w });
+        }
+        assert!(edges.len() <= MAX_EDGES);
         let nodes = std::array::from_fn(|i| {
-            let (east, north) = plan[i];
+            let (east, north) = plan.sites[i];
             let r = match i {
                 0 => 27.,
-                CORE => 37.,
-                5 | 11 | 17 | 23 | 29 => 34.,
-                _ if JUNCTIONS.contains(&i) => 31.,
+                GATE => 37.,
+                _ if RELAYS.contains(&i) => 34.,
+                _ if neighbors[i].count_ones() >= 3 => 32.,
                 36.. => 20. + ((i * 7 + chapter * 3) % 10) as f32,
-                _ => 18. + ((i * 11 + i / 3 + chapter * 5) % 14) as f32,
+                _ => 17. + ((i * 11 + i / 3 + chapter * 5) % 14) as f32,
             };
             Node {
                 p: vec2(east as f32, -(north as f32)),
                 r,
             }
         });
-        let mut edges = Vec::with_capacity(SEGMENTS);
-        for a in 0..CORE {
-            let w = 6. + ((a * 5 + a / 4 + chapter * 2) % 9) as f32 * 0.5;
-            edges.push(Edge { a, b: a + 1, w });
-        }
-        for (k, a) in JUNCTIONS.into_iter().enumerate() {
-            let b = CORE + 1 + 2 * k;
-            let w = 5. + ((k * 7 + chapter) % 6) as f32 * 0.5;
-            edges.push(Edge { a, b, w });
-            edges.push(Edge {
-                a: b,
-                b: b + 1,
-                w: w + 0.75,
-            });
-            if (k + chapter).is_multiple_of(2) {
-                edges.push(Edge {
-                    a: b + 1,
-                    b: a + 1,
-                    w,
-                });
-            }
-        }
         // Precompute weighted shortest paths once. Pursuers never allocate a route.
         let mut distance = [[f32::INFINITY; COUNT]; COUNT];
         let mut next = [[0_u8; COUNT]; COUNT];
@@ -158,11 +215,13 @@ impl World {
             nodes,
             edges,
             axes,
+            walk,
+            order,
             distance,
             next,
         };
         debug_assert!(map.distance.iter().flatten().all(|d| d.is_finite()));
-        debug_assert!(map.path(0, CORE).into_iter().eq(0..=CORE));
+        debug_assert_eq!(map.main_route().last(), Some(&GATE));
         debug_assert_eq!(
             map.tour().iter().fold(0u64, |bits, n| bits | (1 << n)),
             (1 << COUNT) - 1
@@ -179,20 +238,35 @@ impl World {
         path
     }
 
-    /// Visit all twelve rewards and each mandatory node, ending at the core.
-    pub fn tour(&self) -> Vec<usize> {
+    /// Face props toward the first approach along this district’s walk.
+    pub fn inbound(&self, site: usize) -> usize {
+        self.walk
+            .windows(2)
+            .find(|p| p[1] == site)
+            .map_or(1, |p| p[0])
+    }
+
+    /// The objective arrows visit all five relays. A shortcut to the gate alone
+    /// no longer covers the mission.
+    pub fn main_route(&self) -> Vec<usize> {
         let mut result = vec![0];
-        for i in 0..CORE {
-            if let Some(k) = JUNCTIONS.iter().position(|&j| j == i) {
-                let side = CORE + 1 + 2 * k;
-                result.extend([side, side + 1]);
-                if self.next[side + 1][i + 1] as usize != i + 1 {
-                    result.extend([side, i]);
-                }
-            }
-            result.push(i + 1);
+        for goal in RELAYS.into_iter().chain([GATE]) {
+            let from = *result.last().unwrap();
+            result.extend(self.path(from, goal).into_iter().skip(1));
         }
         result
+    }
+
+    pub fn tour(&self) -> Vec<usize> {
+        self.walk.to_vec()
+    }
+
+    // On a bridge the useful exit can be farther away than the nearest plaza.
+    pub fn itinerary(&self, p: Vec2, goal: usize) -> (Vec<usize>, f32) {
+        let [a, b] = self.contact(p, 0.).anchors;
+        let cost = |i: usize| p.distance(self.nodes[i].p) + self.distance[i][goal];
+        let start = if cost(a) <= cost(b) { a } else { b };
+        (self.path(start, goal), cost(start))
     }
 
     pub fn nearest(&self, p: Vec2) -> usize {
@@ -277,7 +351,7 @@ impl World {
     // Store distances along a unit ray. Only overlapping intervals connected
     // to its origin are traversable, so even a small intervening gap blocks it.
     fn reach(&self, p: Vec2, dir: Vec2, r: f32) -> f32 {
-        let mut hits = [(0., 0.); COUNT + SEGMENTS];
+        let mut hits = [(0., 0.); COUNT + MAX_EDGES];
         let mut n = 0;
         for node in &self.nodes {
             let to = node.p - p;
@@ -408,7 +482,10 @@ mod tests {
     fn all_points_are_connected_and_the_full_tour_visits_every_reward() {
         for chapter in 1..=3 {
             let map = world(chapter);
-            assert_eq!(map.edges.len(), SEGMENTS);
+            let mut unique = map.order;
+            unique.sort_unstable();
+            assert_eq!(unique, std::array::from_fn(|i| i));
+            assert!(map.edges.len() > COUNT + 5);
             assert_eq!(map.nodes[0].p, Vec2::ZERO);
             assert_eq!(map.nodes[1].p, vec2(0., -85.));
             for (a, start) in map.nodes.iter().enumerate() {
@@ -420,16 +497,35 @@ mod tests {
                     assert!((distance(map, &path) - map.distance[a][b]).abs() < 0.01);
                 }
             }
-            let route = map.path(0, CORE);
-            assert!(route.iter().copied().eq(0..=CORE));
+            let route = map.main_route();
+            assert!(route.contains(&7));
+            assert!(distance(map, &map.path(0, GATE)) < distance(map, &route) * 0.85);
+            for i in 1..COUNT {
+                assert_eq!(map.path(map.inbound(i), i).len(), 2);
+            }
             let tour = map.tour();
             assert_eq!(tour[0], 0);
-            assert_eq!(*tour.last().unwrap(), CORE);
+            assert_eq!(*tour.last().unwrap(), GATE);
             assert!((0..COUNT).all(|i| tour.contains(&i)));
             let (direct, total) = (distance(map, &route), distance(map, &tour));
-            assert!((3000.0..=3700.0).contains(&direct));
+            assert!((3000.0..=4100.0).contains(&direct));
             assert!((5000.0..=5700.0).contains(&total));
             println!("Level {chapter}: {direct:.1}m main, {total:.1}m all rewards.");
+        }
+    }
+
+    #[test]
+    fn chart_respects_the_selected_exit_from_either_side_of_every_crossing() {
+        for chapter in 1..=3 {
+            let map = world(chapter);
+            for e in &map.edges {
+                let p = map.nodes[e.a].p.lerp(map.nodes[e.b].p, 0.5);
+                for goal in [e.a, e.b] {
+                    let (path, remaining) = map.itinerary(p, goal);
+                    assert_eq!(path, [goal]);
+                    assert!((remaining - p.distance(map.nodes[goal].p)).abs() < 0.01);
+                }
+            }
         }
     }
 
@@ -505,7 +601,7 @@ mod tests {
                 let b = map.nodes[e.b].p;
                 let r = [0.4, 0.64, 0.86][k % 3];
                 let start = (a + b) * 0.5 + map.axes[k].forward.perp() * (e.w - r - 0.10);
-                for target in [0, CORE, 36 + k % 12] {
+                for target in [0, GATE, 36 + k % 12] {
                     let goal = map.nodes[target].p + vec2(-9., 6.);
                     let mut pos = vec3(start.x, 1., start.y);
                     for _ in 0..320 {

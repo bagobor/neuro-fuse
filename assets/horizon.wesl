@@ -93,8 +93,8 @@ fn water(p:vec3<f32>,d:vec3<f32>,t:f32)->vec3<f32>{
 fn fragment(v:VertexOutput)->@location(0) vec4<f32>{
     let p=v.world_position.xyz-center.xyz;
     let d=normalize(v.world_position.xyz-view.world_position);
-    let t=globals.time;
-    if(center.y<600.){return vec4<f32>(gallery(d,t),1.);}
+    if(center.y<600.){return vec4<f32>(gallery(d,globals.time),1.);}
+    let t=center.w;
     if(abs(p.y)<0.01 && abs(p.z)<94.){return vec4<f32>(water(p,d,t),1.);}
     return vec4<f32>(sunset(d,t),1.);
 }
